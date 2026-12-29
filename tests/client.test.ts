@@ -1,0 +1,258 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  applyHostCssVariables, createEndogentClient, observeAutoResize, onSurfaceVisible,
+  type PostMessageOptions,
+} from "../src/client/index.js";
+import type { Metadata } from "../src/contracts/index.js";
+
+const targetOrigin = "https://host.example";
+const appInfo = { name: "example", version: "1" };
+const handshake = {
+  protocolVersion: "2026-01-26", hostInfo: appInfo, hostCapabilities: { message: { text: {} } },
+  hostContext: { theme: "dark", locale: "es" },
+};
+
+function session(init: Metadata = handshake) {
+  let listener: Parameters<PostMessageOptions["view"]["addEventListener"]>[1] | undefined;
+  const view: PostMessageOptions["view"] = {
+    addEventListener(_, cb) { listener = cb; },
+    removeEventListener(_, cb) {
+      expect(cb).toBe(listener);
+      listener = undefined;
+    },
+  };
+  function emit(data: unknown, origin = targetOrigin, source: unknown = host) {
+    listener?.({ data, origin, source });
+  }
+  function reply(id: number, payload: Metadata) {
+    emit({ jsonrpc: "2.0", id, ...payload });
+  }
+  const sent: { method: string; params: Metadata; id: number }[] = [];
+  const host = {
+    postMessage(message: unknown, origin: string) {
+      expect(origin).toBe(targetOrigin);
+      const frame = message as typeof sent[number];
+      expect(message).toMatchObject({ jsonrpc: "2.0" });
+      sent.push(frame);
+      if (frame.method === "ui/initialize") reply(frame.id, { result: init });
+    },
+  };
+  const client = createEndogentClient({ transport: "postMessage", appInfo, view, host, targetOrigin, timeoutMs: 500 });
+  return { client, sent, emit, reply, host, listening: () => !!listener };
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe("MCP Apps channel", () => {
+  it("initializes once, filters unrelated frames, and correlates reversed tool replies", async () => {
+    const { client, sent, emit, reply, host } = session();
+    const a = client.callTool("a", { id: 1 });
+    const b = client.callTool("b");
+    await vi.waitFor(() => expect(sent).toHaveLength(4));
+    expect(sent[0]).toMatchObject({
+      method: "ui/initialize", params: { appInfo, protocolVersion: "2026-01-26", appCapabilities: {} },
+    });
+    expect(sent[1]).toEqual({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} });
+    expect(sent[2]).toMatchObject({ method: "tools/call", params: { name: "a", arguments: { id: 1 } } });
+    const bad = { jsonrpc: "2.0", id: sent[2]!.id, result: { bad: true } };
+    emit(bad, "https://wrong.example", host);
+    emit(bad, targetOrigin, {});
+    emit({ ...bad, jsonrpc: "1.0" });
+    emit({ ...bad, error: {} });
+    reply(sent[3]!.id, { result: { b: true } });
+    reply(sent[2]!.id, { result: { a: true } });
+    await expect(Promise.all([a, b])).resolves.toEqual([{ a: true }, { b: true }]);
+    client.close();
+  });
+
+  it("merges partial host context, replays the latest snapshot and unsubscribes", async () => {
+    const { client, emit } = session();
+    const handler = vi.fn();
+    const unsubscribe = client.onHostContext(handler);
+    await client.initialize();
+    expect(handler).toHaveBeenCalledWith(handshake.hostContext);
+    emit({ jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: { theme: "light" } });
+    unsubscribe();
+    expect(handler).toHaveBeenLastCalledWith({ theme: "light", locale: "es" });
+    const late = vi.fn();
+    client.onHostContext(late);
+    expect(late).toHaveBeenCalledWith({ theme: "light", locale: "es" });
+    for (const [event, listen] of [
+      ["tool-input", client.onToolInput], ["tool-result", client.onToolResult], ["tool-cancelled", client.onToolCancelled],
+    ] as const) {
+      const cb = vi.fn();
+      const stop = listen(cb);
+      const frame = { jsonrpc: "2.0", method: "ui/notifications/" + event, params: { event } };
+      emit({ ...frame, id: 2 });
+      emit(frame);
+      stop();
+      emit(frame);
+      expect(cb).toHaveBeenCalledExactlyOnceWith({ event });
+    }
+    client.close();
+  });
+
+  it("deduplicates concurrent and acknowledged delivery and reports host failures", async () => {
+    const { client, sent, reply } = session();
+    const send = (idempotencyKey: string) => client.sendMessage("hi", { idempotencyKey });
+    const first = send("x");
+    expect(await send("x")).toEqual({ status: "duplicate" });
+    await vi.waitFor(() => expect(sent).toHaveLength(3));
+    expect(sent[2]).toMatchObject({
+      method: "ui/message", params: { role: "user", content: [{ type: "text", text: "hi" }] },
+    });
+    reply(sent[2]!.id, { result: {} });
+    expect(await first).toEqual({ status: "sent" });
+    expect(await send("x")).toEqual({ status: "duplicate" });
+    for (const [key, frame, status] of [
+      ["a", { result: { isError: true } }, "failed"],
+      ["a", { result: {} }, "sent"],
+      ["b", { error: { code: -32601, message: "Unavailable" } }, "unsupported"],
+      ["c", { error: { code: -32000, message: "Rejected" } }, "failed"],
+    ] as const) {
+      const length = sent.length;
+      const pending = send(key);
+      await vi.waitFor(() => expect(sent.length).toBe(length + 1));
+      reply(sent.at(-1)!.id, frame);
+      expect(await pending).toMatchObject({ status });
+    }
+    client.close();
+  });
+
+  it("respects missing message support and rejects incompatible handshakes", async () => {
+    const { client, sent } = session({ ...handshake, hostCapabilities: {} });
+    expect(await client.sendMessage("hi", { idempotencyKey: "k" })).toEqual({ status: "unsupported" });
+    expect(await client.sendMessage("hi", { idempotencyKey: "k" })).toEqual({ status: "unsupported" });
+    expect(sent).toHaveLength(2);
+    client.close();
+    const stale = session({ ...handshake, protocolVersion: "unknown" });
+    await expect(stale.client.callTool("demo")).rejects.toThrow("initialization");
+    expect(stale.sent).toHaveLength(1);
+    stale.client.close();
+  });
+
+  it("allows the same key after a synchronous dispatch failure", async () => {
+    const { client, host, sent, reply } = session();
+    await client.initialize();
+    const post = vi.spyOn(host, "postMessage").mockImplementationOnce(() => { throw new Error("clone failed"); });
+    const send = () => client.sendMessage("retry", { idempotencyKey: "key" });
+    expect(await send()).toMatchObject({ status: "failed" });
+    const retry = send();
+    await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    reply(sent.at(-1)!.id, { result: {} });
+    expect(await retry).toEqual({ status: "sent" });
+    client.close();
+  });
+
+  it("sends overwrite-only context, safe links, display requests and one-way sizes", async () => {
+    const { client, sent, reply } = session();
+    for (const url of ["javascript:alert(1)", "file:///tmp/a", "data:,test", "/relative"]) {
+      await expect(client.openLink(url)).rejects.toThrow();
+    }
+    expect(sent).toEqual([]);
+    const content = [{ type: "text", text: "one" }];
+    const calls = [
+      client.updateModelContext(content), client.updateModelContext("two"),
+      client.openLink("https://example.com/a"), client.openLink("http://localhost/"),
+      client.requestDisplayMode("fullscreen"),
+    ];
+    await vi.waitFor(() => expect(sent).toHaveLength(7));
+    expect(sent.slice(2).map(({ method, params }) => [method, params])).toEqual([
+      ["ui/update-model-context", { content }],
+      ["ui/update-model-context", { content: [{ type: "text", text: "two" }] }],
+      ["ui/open-link", { url: "https://example.com/a" }], ["ui/open-link", { url: "http://localhost/" }],
+      ["ui/request-display-mode", { mode: "fullscreen" }],
+    ]);
+    for (const frame of sent.slice(2)) reply(frame.id, { result: {} });
+    await Promise.all(calls);
+    await client.notifySizeChanged(42);
+    expect(sent.at(-1)).toEqual({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { height: 42 } });
+    client.close();
+  });
+
+  it("times out unanswered calls and closes pending requests and listeners", async () => {
+    vi.useFakeTimers();
+    const { client, listening } = session();
+    const timeout = expect(client.callTool("wait")).rejects.toThrow("timed out");
+    await vi.advanceTimersByTimeAsync(510);
+    await timeout;
+    const key = { idempotencyKey: "uncertain" };
+    const delivery = client.sendMessage("timeout", key);
+    await vi.advanceTimersByTimeAsync(510);
+    expect(await delivery).toMatchObject({ status: "failed" });
+    expect(await client.sendMessage("timeout", key)).toEqual({ status: "duplicate" });
+    const pending = expect(client.callTool("pending")).rejects.toThrow("closed");
+    await vi.advanceTimersByTimeAsync(0);
+    client.close();
+    await pending;
+    expect(listening()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    await expect(client.callTool("late")).rejects.toThrow("closed");
+  });
+});
+
+describe("headless lifecycle", () => {
+  it("only applies custom properties with string values", () => {
+    const style = { setProperty: vi.fn() };
+    applyHostCssVariables(style, { color: "red", "--accent": "blue", "--": "x", "--a;b": "x", "--count": 1 });
+    expect(style.setProperty).toHaveBeenCalledExactlyOnceWith("--accent", "blue");
+  });
+
+  it("coalesces bursts and stops feedback loops without blocking later changes", () => {
+    vi.useFakeTimers();
+    let height = 100;
+    const measure = vi.fn(() => height);
+    const notify = vi.fn();
+    let signal!: () => void;
+    const detach = vi.fn();
+    const stop = observeAutoResize(measure, notify, {
+      subscribe(cb) { signal = cb; return detach; }, delayMs: 10,
+    });
+    for (height of [NaN, -1, 100, 100.5, 120, 100]) {
+      signal();
+      signal();
+      vi.advanceTimersByTime(10);
+    }
+    expect(measure).toHaveBeenCalledTimes(6);
+    expect(notify.mock.calls).toEqual([[100], [120]]);
+    vi.advanceTimersByTime(300);
+    expect(notify.mock.calls).toEqual([[100], [120], [100]]);
+    signal();
+    stop();
+    signal();
+    vi.runAllTimers();
+    expect(detach).toHaveBeenCalledOnce();
+    expect(measure).toHaveBeenCalledTimes(7);
+  });
+
+  it("bounds settling when every notification reverses the layout", () => {
+    vi.useFakeTimers();
+    let height = 150;
+    let signal!: () => void;
+    const notify = vi.fn(() => {
+      height = height === 150 ? 80 : 150;
+      signal();
+    });
+    const stop = observeAutoResize(() => height, notify, {
+      subscribe(cb) { signal = cb; return () => {}; },
+    });
+    vi.advanceTimersByTime(2_000);
+    expect(notify).toHaveBeenCalledTimes(3);
+    expect(vi.getTimerCount()).toBe(0);
+    stop();
+  });
+
+  it("refreshes on foreground visibility and window focus, then removes both listeners", () => {
+    const target = Object.assign(new EventTarget(), { hidden: true, defaultView: new EventTarget() });
+    const cb = vi.fn();
+    const stop = onSurfaceVisible(target, cb);
+    target.dispatchEvent(new Event("visibilitychange"));
+    target.hidden = false;
+    target.dispatchEvent(new Event("visibilitychange"));
+    target.defaultView.dispatchEvent(new Event("focus"));
+    stop();
+    target.defaultView.dispatchEvent(new Event("focus"));
+    target.dispatchEvent(new Event("visibilitychange"));
+    expect(cb).toHaveBeenCalledTimes(2);
+  });
+});
