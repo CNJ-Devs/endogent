@@ -17,6 +17,30 @@
       "import": "./dist/contracts/index.js"
     },
     "./contracts/*.schema.json": "./dist/contracts/*.schema.json",
+    "./hosts": {
+      "types": "./dist/hosts/index.d.ts",
+      "import": "./dist/hosts/index.js"
+    },
+    "./hosts/antigravity": {
+      "types": "./dist/hosts/antigravity.d.ts",
+      "import": "./dist/hosts/antigravity.js"
+    },
+    "./hosts/codex": {
+      "types": "./dist/hosts/codex.d.ts",
+      "import": "./dist/hosts/codex.js"
+    },
+    "./hosts/claude": {
+      "types": "./dist/hosts/claude.d.ts",
+      "import": "./dist/hosts/claude.js"
+    },
+    "./hosts/cursor": {
+      "types": "./dist/hosts/cursor.d.ts",
+      "import": "./dist/hosts/cursor.js"
+    },
+    "./hosts/opencode": {
+      "types": "./dist/hosts/opencode.d.ts",
+      "import": "./dist/hosts/opencode.js"
+    },
     "./server": {
       "types": "./dist/server/index.d.ts",
       "import": "./dist/server/index.js"

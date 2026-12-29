@@ -1,0 +1,425 @@
+import { Ajv2020 } from "ajv/dist/2020.js";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import schema from "../src/contracts/host.schema.json" with { type: "json" };
+import { APP_EXTENSION, APP_MIME_TYPE, ROUTING_PRECEDENCE, type HostProfile } from "../src/contracts/index.js";
+import {
+  HOST_PROFILES, antigravityProfile, claudeProfile, codexProfile, createOpenAiWindowBridge, createWebMcpBridge,
+  cursorProfile, defineAntigravitySurfaceMeta, defineClaudeSurfaceMeta, defineCodexSurfaceMeta,
+  defineCursorSurfaceMeta, defineOpenCodeSurfaceMeta, detectHost, isCursorClient, isOpenCodeClient,
+  normalizeHostId, opencodeProfile, resolveHostProfile, supportsClaudeChannel, type WebMcpTool,
+} from "../src/hosts/index.js";
+import { supportsApps } from "../src/server/routing.js";
+import { hostFixtures } from "../src/testing/index.js";
+
+const apps = { extensions: { [APP_EXTENSION]: { mimeTypes: [APP_MIME_TYPE] } } };
+const resourceUri = "ui://example/view.html";
+
+describe("host, version and entrypoint profiles", () => {
+  it("validates the complete, unique built-in matrix and golden entrypoint features", () => {
+    const validate = new Ajv2020({ strict: true }).compile(schema);
+    const matrix = { profiles: HOST_PROFILES, precedence: ROUTING_PRECEDENCE };
+    expect(validate(matrix)).toBe(true);
+    expect(validate({ ...matrix, profiles: [{ ...HOST_PROFILES[0], features: { embedded: 1 } }] })).toBe(false);
+    expect(HOST_PROFILES.map(row => [row.host, row.version, row.entrypoint].join("/")).sort()).toEqual([
+      "antigravity/*/aux_pane", "antigravity/*/cli", "antigravity/*/global",
+      "claude/*/cli", "claude/*/desktop", "codex/*/cli", "codex/*/global", "codex/*/thread",
+      "cursor/*/cli", "cursor/*/ide", "opencode/*/cli", "opencode/*/ide", "universal/*/cli", "universal/*/embedded",
+    ]);
+    for (const { host, version, entrypoint, features } of hostFixtures.profiles) {
+      expect(resolveHostProfile({ clientInfo: { name: host, version }, entrypoint, capabilities: apps }))
+        .toMatchObject({ host, version, entrypoint, features });
+    }
+    for (const row of HOST_PROFILES) {
+      expect(Object.isFrozen(row) && Object.isFrozen(row.features)).toBe(true);
+      const hints = { clientInfo: { name: row.host, version: "1.2.3" }, entrypoint: row.entrypoint };
+      expect(resolveHostProfile({ ...hints, capabilities: apps })).toEqual({ ...row, version: "1.2.3" });
+      expect(resolveHostProfile(hints).features.embedded).toBe(false);
+    }
+  });
+
+  it("distinguishes Antigravity conversation and global surfaces", () => {
+    expect(antigravityProfile("aux_pane", "v2")).toMatchObject({
+      host: "antigravity", entrypoint: "aux_pane", version: "v2",
+      features: { embedded: true, sendMessage: true, updateModelContext: true, openLink: true, respectsVisibility: true },
+    });
+    expect(antigravityProfile("global").features).toMatchObject({
+      embedded: true, openLink: true, respectsVisibility: true,
+      sendMessage: false, updateModelContext: false, preservesConversation: false,
+    });
+  });
+
+  it("retains Codex widget support across surfaces while only threads preserve conversation", () => {
+    for (const entrypoint of ["thread", "global"] as const) {
+      const row = codexProfile(entrypoint, "0.3");
+      expectTypeOf(row.features).toEqualTypeOf<HostProfile["features"]>();
+      expect(row).toMatchObject({
+        host: "codex", version: "0.3", entrypoint,
+        features: { embedded: true, webMcp: true, openaiWidget: true, preservesConversation: entrypoint === "thread" },
+      });
+    }
+  });
+
+  it("keeps desktop and IDE surfaces distinct from every CLI", () => {
+    for (const row of [claudeProfile("desktop"), cursorProfile("ide"), opencodeProfile("ide")]) {
+      expect(row.features).toMatchObject({ embedded: true, respectsVisibility: true, openLink: true });
+    }
+    for (const factory of [antigravityProfile, codexProfile, claudeProfile, cursorProfile, opencodeProfile]) {
+      expect(factory("cli", "1")).toMatchObject({
+        entrypoint: "cli", version: "1",
+        features: { embedded: false, respectsVisibility: false, webMcp: false, openaiWidget: false },
+      });
+    }
+  });
+
+  it("matches a version override only for its exact tuple, without mutating the defaults", () => {
+    const row = codexProfile("thread", "1");
+    const versions = [{ ...row, features: { ...row.features, webMcp: false } }];
+    const resolve = (version: string, entrypoint: string) =>
+      resolveHostProfile({ clientInfo: { name: "Codex", version }, entrypoint, capabilities: apps }, versions);
+    expect(resolve("1", "thread").features.webMcp).toBe(false);
+    expect(resolve("2", "thread").features.webMcp).toBe(true);
+    expect(resolve("1", "global").features.webMcp).toBe(true);
+    expect(resolve("1", "other").features.embedded).toBe(false);
+    expect(codexProfile("thread", "1").features.webMcp).toBe(true);
+    expect(resolveHostProfile({ clientInfo: { name: "Codex", version: "1" } }, versions).features.embedded).toBe(false);
+    expect(resolveHostProfile({
+      explicitHost: "codex", clientInfo: { name: "Cursor", version: "1" }, capabilities: apps,
+    }, versions)).toMatchObject({ version: "unknown", features: { webMcp: true } });
+    expect(resolveHostProfile({
+      clientInfo: { name: "codex", version: "1" }, capabilities: apps,
+    }, [codexProfile("thread"), ...versions]).features.webMcp).toBe(false);
+  });
+});
+
+describe("host signals and negotiated capabilities", () => {
+  it.each([
+    [" Google Antigravity ", "antigravity", "aux_pane"], ["antigravity-cli", "antigravity", "cli"],
+    ["codex_cli_rs", "codex", "cli"], ["OpenAI Codex", "codex", "thread"],
+    ["Claude Desktop", "claude", "desktop"], ["claude-code", "claude", "cli"],
+    ["Cursor IDE", "cursor", "ide"], ["cursor-agent", "cursor", "cli"],
+    ["OpenCode.AI", "opencode", "ide"], ["open_code_cli", "opencode", "cli"],
+  ])("normalizes %s", (name, host, entrypoint) => {
+    expect(normalizeHostId(name)).toBe(host);
+    expect(resolveHostProfile({ clientInfo: { name }, capabilities: apps })).toMatchObject({ host, entrypoint });
+    expect(resolveHostProfile({ explicitHost: name, capabilities: apps })).toMatchObject({ host, entrypoint });
+  });
+
+  it("uses bounded adapter identifiers and only the environment supplied by the caller", () => {
+    expect(isCursorClient("Cursor-VSCode")).toBe(true);
+    expect(isOpenCodeClient("Open Code")).toBe(true);
+    expect(isCursorClient("cursorless")).toBe(false);
+    expect(isOpenCodeClient("not-opencode")).toBe(false);
+    vi.stubEnv("CODEX_THREAD_ID", "ambient");
+    try {
+      expect(detectHost()).toEqual({ host: "universal", source: "fallback" });
+      expect(detectHost({ env: {} })).toEqual({ host: "universal", source: "fallback" });
+      expect(detectHost({ env: { CODEX_THREAD_ID: "supplied" } })).toEqual({ host: "codex", source: "host" });
+      expect(detectHost({ env: { TERM_PROGRAM: "Cursor" } }).host).toBe("cursor");
+      expect(detectHost({ env: { OPENCODE: "1" } }).host).toBe("opencode");
+      expect(resolveHostProfile({ env: { CLAUDECODE: "1" }, capabilities: apps }).entrypoint).toBe("cli");
+      expect(resolveHostProfile({ env: { OPENCODE_CLIENT: "cli" }, capabilities: apps }).features.embedded).toBe(false);
+      expect(resolveHostProfile({ env: { TERM_PROGRAM: "Cursor CLI" }, capabilities: apps }).entrypoint).toBe("cli");
+      expect(resolveHostProfile({
+        clientInfo: { name: "Claude Desktop" }, env: { CLAUDECODE: "1" }, capabilities: apps,
+      }).entrypoint).toBe("desktop");
+      expect(resolveHostProfile({ env: { ANTIGRAVITY_CLI: "1" }, entrypoint: "global" }).entrypoint).toBe("global");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("resolves explicit, client or environment, capability and fallback tiers in order", () => {
+    const capabilities = { ...apps, experimental: { "claude/channel": {} } };
+    const env = { CURSOR_TRACE_ID: "trace" };
+    const clientInfo = { name: "Antigravity", version: "1" };
+    expect(detectHost({ explicitHost: "Codex", clientInfo, env, capabilities })).toEqual({ host: "codex", source: "explicit" });
+    expect(detectHost({ explicitHost: "universal", clientInfo, env, capabilities }).host).toBe("universal");
+    expect(() => detectHost({ explicitHost: "typo", capabilities })).toThrow(RangeError);
+    expect(detectHost({ clientInfo, env, capabilities })).toEqual({ host: "antigravity", source: "host" });
+    expect(detectHost({ env, capabilities })).toEqual({ host: "cursor", source: "host" });
+    expect(detectHost({ capabilities })).toEqual({ host: "claude", source: "capability" });
+    expect(detectHost({ capabilities: { "openai/ui": {} } }).host).toBe("codex");
+    expect(detectHost({ capabilities: { extensions: { "com.google.antigravity/ui": {} } } }).host).toBe("antigravity");
+    expect(detectHost({ capabilities: apps })).toEqual({ host: "universal", source: "capability" });
+    expect(detectHost({ clientInfo: { name: "proxy" } })).toEqual({ host: "universal", source: "fallback" });
+    expect(resolveHostProfile({ capabilities: apps }).features.embedded).toBe(true);
+    expect(resolveHostProfile({ capabilities: { "openai/ui": {} } }).features.embedded).toBe(false);
+  });
+
+  it("matches server UI negotiation including MIME selection, legacy flags and negative precedence", () => {
+    for (const capabilities of [
+      {}, apps, { [APP_EXTENSION]: {} }, { experimental: { [APP_EXTENSION]: true } },
+      { extensions: { [APP_EXTENSION]: true } }, { experimental: { [APP_EXTENSION]: { mimeTypes: [] } } },
+      ...[false, null, [], "yes", { mimeTypes: "text/html" }, { mimeTypes: ["text/html"] }].map(value => ({
+        extensions: { [APP_EXTENSION]: value }, experimental: { [APP_EXTENSION]: {} }, [APP_EXTENSION]: true,
+      })),
+    ]) {
+      const row = resolveHostProfile({ explicitHost: "codex", entrypoint: "thread", capabilities });
+      expect(row.features.embedded).toBe(supportsApps(capabilities));
+      if (!row.features.embedded) expect(Object.values(row.features).some(Boolean)).toBe(false);
+    }
+  });
+
+  it("allows explicit capability denials to narrow a surface without enabling unsupported features", () => {
+    const capabilities = { [APP_EXTENSION]: { message: false, openLinks: null }, updateModelContext: false };
+    expect(resolveHostProfile({ explicitHost: "antigravity", capabilities }).features).toMatchObject({
+      embedded: true, sendMessage: false, updateModelContext: false, openLink: false,
+    });
+    expect(resolveHostProfile({
+      explicitHost: "antigravity", entrypoint: "global",
+      capabilities: { [APP_EXTENSION]: { message: {}, updateModelContext: {} } },
+    }).features).toMatchObject({ sendMessage: false, updateModelContext: false });
+  });
+
+  it("probes Claude channel declarations independently of app support", () => {
+    expect(supportsClaudeChannel({ experimental: { "claude/channel": {} } })).toBe(true);
+    expect(supportsClaudeChannel({ "claude/channel": true })).toBe(true);
+    expect(supportsClaudeChannel(apps)).toBe(false);
+    for (const value of [false, null, [], 1, "yes"]) {
+      expect(supportsClaudeChannel({ extensions: { "claude/channel": value }, "claude/channel": true })).toBe(false);
+    }
+  });
+});
+
+describe("portable surface metadata", () => {
+  it("emits standard metadata for Claude, Cursor and OpenCode", () => {
+    for (const define of [defineClaudeSurfaceMeta, defineCursorSurfaceMeta, defineOpenCodeSurfaceMeta]) {
+      expect(define({ resourceUri })).toEqual({ ui: { resourceUri } });
+      expect(() => define({ resourceUri: "ui://" })).toThrow(TypeError);
+      expect(() => define({ resourceUri, csp: { resourceDomains: ["blob:"] } })).toThrow(TypeError);
+    }
+  });
+
+  it("preserves Antigravity entrypoints, optional descriptors and bare origins", () => {
+    const csp = {
+      resourceDomains: ["https://static.example.org"], connectDomains: ["ws://localhost:1234", "wss://example.org"],
+      frameDomains: ["http://[::1]:1234"], baseUriDomains: ["https://example.org"],
+    };
+    const entrypoints = ["global", "aux_pane"] as const;
+    const descriptors = { label: "View", description: "Open the view", group: "Tools", hideFloatingComposer: true };
+    const meta = defineAntigravitySurfaceMeta({ resourceUri, entrypoints, csp, ...descriptors });
+    expectTypeOf(meta["com.google.antigravity/ui"].entrypoints).toEqualTypeOf<("aux_pane" | "global")[]>();
+    expect(meta).toEqual({ ui: { resourceUri, csp }, "com.google.antigravity/ui": { entrypoints, ...descriptors } });
+    expect(defineAntigravitySurfaceMeta({ resourceUri })).toEqual({
+      ui: { resourceUri }, "com.google.antigravity/ui": { entrypoints: ["aux_pane"], hideFloatingComposer: false },
+    });
+    csp.resourceDomains[0] = "*";
+    expect(meta.ui.csp?.resourceDomains).toEqual(["https://static.example.org"]);
+  });
+
+  it("emits matching SEP-1865 and OpenAI metadata with explicit resource-only blob support", () => {
+    const connectDomains = ["wss://example.org"];
+    const resourceDomains = ["blob:", "https://example.org"];
+    const frameDomains = ["https://frame.example.org"];
+    const meta = defineCodexSurfaceMeta({
+      resourceUri, entrypoints: ["thread", "global"], widgetAccessible: true, allowBlob: true,
+      csp: { resourceDomains: [...resourceDomains, "blob:"], connectDomains, frameDomains },
+    });
+    expectTypeOf(meta["openai/ui"].entrypoints).toEqualTypeOf<("thread" | "global")[]>();
+    expect(meta).toEqual({
+      ui: { resourceUri, csp: { resourceDomains, connectDomains, frameDomains } },
+      "openai/ui": { entrypoints: ["thread", "global"] },
+      "openai/outputTemplate": resourceUri, "openai/widgetAccessible": true,
+      "openai/widgetCSP": { resource_domains: resourceDomains, connect_domains: connectDomains, frame_domains: frameDomains },
+    });
+    expect(defineCodexSurfaceMeta({ resourceUri })).toEqual({
+      ui: { resourceUri }, "openai/ui": { entrypoints: ["thread"] }, "openai/outputTemplate": resourceUri,
+      "openai/widgetAccessible": false, "openai/widgetCSP": { connect_domains: [], resource_domains: [] },
+    });
+    for (const key of ["resourceDomains", "connectDomains", "frameDomains", "baseUriDomains"]) {
+      const csp = { [key]: ["blob:"] };
+      expect(() => defineAntigravitySurfaceMeta({ resourceUri, csp })).toThrow(TypeError);
+      expect(() => defineCodexSurfaceMeta({ resourceUri, csp })).toThrow(TypeError);
+      if (key !== "resourceDomains") {
+        expect(() => defineCodexSurfaceMeta({ resourceUri, allowBlob: true, csp })).toThrow(TypeError);
+      }
+    }
+  });
+
+  it.each([
+    "*", "https://*", "https://*.example.org", "data:", "javascript:alert(1)", "file:///tmp", "'self'",
+    "https://example.org/", "https://example.org/a/..", "https://example.org?query", "https://example.org#fragment",
+    "https://user@example.org", "https://ex..org", "https://-bad.org", "http://host:99999", "https://x\n",
+    "https://example.org\\path", "https://", "blob:https://example.org",
+  ])("rejects non-bare or unsafe CSP input %j without silently filtering", origin => {
+    const csp = { resourceDomains: ["https://valid.example", origin] };
+    expect(() => defineAntigravitySurfaceMeta({ resourceUri, csp })).toThrow(TypeError);
+    expect(() => defineCodexSurfaceMeta({ resourceUri, allowBlob: true, csp })).toThrow(TypeError);
+  });
+
+  it("rejects malformed declarations and CLI registration from untyped callers", () => {
+    for (const define of [defineAntigravitySurfaceMeta, defineCodexSurfaceMeta]) {
+      expect(() => define({ resourceUri, entrypoints: [] })).toThrow(RangeError);
+      expect(() => define({ resourceUri, entrypoints: JSON.parse('["cli"]') })).toThrow(RangeError);
+      for (const csp of [null, { connectDomains: "https://example.org" }, { resourceDomains: [true] }, { typo: ["*"] }]) {
+        expect(() => define({ resourceUri, csp: JSON.parse(JSON.stringify(csp)) })).toThrow(TypeError);
+      }
+    }
+  });
+});
+
+describe("headless Codex bridges", () => {
+  it("pulls and pushes live state from one reader and releases only its own registration once", async () => {
+    let state = { selection: "first" };
+    const readState = vi.fn(() => state);
+    const updateModelContext = vi.fn();
+    const unregisterTool = vi.fn();
+    const registerTool = vi.fn((_tool: WebMcpTool<typeof state>, _options: { signal: { aborted: boolean } }) => {});
+    const bridge = createWebMcpBridge({
+      document: { modelContext: { registerTool, unregisterTool } }, name: "read_selection",
+      description: "Read selection", readState, updateModelContext,
+    });
+    expect(bridge.supported).toBe(true);
+    expect(await bridge.ready).toBe(true);
+    expect(registerTool).toHaveBeenCalledOnce();
+    const [tool, { signal }] = registerTool.mock.calls[0]!;
+    expect(tool).toMatchObject({
+      name: "read_selection", description: "Read selection", inputSchema: { type: "object", properties: {} },
+      annotations: { readOnlyHint: true },
+    });
+    expect(readState).not.toHaveBeenCalled();
+    expect(await tool.execute()).toEqual({ selection: "first" });
+    state = { selection: "second" };
+    await bridge.updateModelContext();
+    expect(updateModelContext).toHaveBeenCalledExactlyOnceWith(state);
+    expect(await tool.execute()).toBe(state);
+    expect(signal.aborted).toBe(false);
+    bridge.dispose();
+    bridge.dispose();
+    expect(signal.aborted).toBe(true);
+    expect(unregisterTool).toHaveBeenCalledExactlyOnceWith("read_selection");
+    await bridge.updateModelContext();
+    await expect(tool.execute()).rejects.toThrow();
+    expect(readState).toHaveBeenCalledTimes(3);
+    expect(updateModelContext).toHaveBeenCalledOnce();
+  });
+
+  it("uses the ambient document on demand and works with signal-only disposal", async () => {
+    const registerTool = vi.fn((_tool: WebMcpTool<string>, _options: { signal: { aborted: boolean } }) => Promise.resolve());
+    vi.stubGlobal("document", { modelContext: { registerTool } });
+    try {
+      const bridge = createWebMcpBridge({ readState: () => "current", updateModelContext: vi.fn() });
+      expect(await bridge.ready).toBe(true);
+      const [tool, { signal }] = registerTool.mock.calls[0]!;
+      expect(await tool.execute()).toBe("current");
+      bridge.dispose();
+      expect(signal.aborted).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("stays inert without document.modelContext or after registration failure", async () => {
+    const readState = vi.fn(() => "current");
+    const updateModelContext = vi.fn();
+    const unregisterTool = vi.fn();
+    for (const document of [
+      {}, { modelContext: { registerTool() { throw new Error("duplicate"); }, unregisterTool } },
+      { modelContext: { registerTool: async () => { throw new Error("denied"); }, unregisterTool } },
+    ]) {
+      const bridge = createWebMcpBridge({ document, readState, updateModelContext });
+      expect(await bridge.ready).toBe(false);
+      expect(bridge.supported).toBe(false);
+      await bridge.updateModelContext();
+      bridge.dispose();
+    }
+    expect(createWebMcpBridge({ readState, updateModelContext }).supported).toBe(false);
+    expect(unregisterTool).not.toHaveBeenCalled();
+    expect(readState).not.toHaveBeenCalled();
+    expect(updateModelContext).not.toHaveBeenCalled();
+  });
+
+  it("handles disposal during asynchronous registration and during an in-flight context read", async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    const unregisterTool = vi.fn();
+    const updateModelContext = vi.fn();
+    const readState = vi.fn(() => "state");
+    const bridge = createWebMcpBridge({
+      document: { modelContext: { registerTool: () => pending, unregisterTool } }, readState, updateModelContext,
+    });
+    const push = bridge.updateModelContext();
+    bridge.dispose();
+    finish();
+    await push;
+    expect(await bridge.ready).toBe(false);
+    expect(unregisterTool).toHaveBeenCalledOnce();
+    expect(readState).not.toHaveBeenCalled();
+
+    const reading = createWebMcpBridge({
+      document: { modelContext: { registerTool() {} } },
+      readState: () => new Promise<string>(resolve => { finish = () => resolve("stale"); }), updateModelContext,
+    });
+    const inFlight = reading.updateModelContext();
+    await Promise.resolve();
+    reading.dispose();
+    finish();
+    await inFlight;
+    expect(updateModelContext).not.toHaveBeenCalled();
+  });
+
+  it("discards an older read that finishes after a newer push", async () => {
+    let finish!: (state: string) => void;
+    const pending = new Promise<string>(resolve => { finish = resolve; });
+    const readState = vi.fn<() => Promise<string>>().mockReturnValueOnce(pending).mockResolvedValue("latest");
+    const updateModelContext = vi.fn();
+    const bridge = createWebMcpBridge({
+      document: { modelContext: { registerTool() {} } }, readState, updateModelContext,
+    });
+    const earlier = bridge.updateModelContext();
+    await bridge.updateModelContext();
+    finish("earlier");
+    await earlier;
+    expect(updateModelContext).toHaveBeenCalledExactlyOnceWith("latest");
+    bridge.dispose();
+  });
+
+  it("orders deliveries and reports a rejected push without blocking the next one", async () => {
+    let started!: () => void;
+    const delivering = new Promise<void>(resolve => { started = resolve; });
+    let fail!: (error: Error) => void;
+    const pending = new Promise<void>((_, reject) => { fail = reject; });
+    const delivered: number[] = [];
+    let selection = 0;
+    const bridge = createWebMcpBridge({
+      document: { modelContext: { registerTool() {} } }, readState: () => ++selection,
+      async updateModelContext(state) {
+        delivered.push(state);
+        if (state === 1) {
+          started();
+          await pending;
+        }
+      },
+    });
+    const first = bridge.updateModelContext();
+    await delivering;
+    const next = bridge.updateModelContext();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(delivered).toEqual([1]);
+    fail(new Error("delivery failed"));
+    await expect(first).rejects.toThrow("delivery failed");
+    await next;
+    expect(delivered).toEqual([1, 2]);
+    bridge.dispose();
+  });
+
+  it("adapts the optional window API with its receiver intact and only opens HTTP(S) URLs", async () => {
+    const openai = {
+      callTool: vi.fn(async function (this: unknown, name: string, args: unknown) {
+        expect(this).toBe(openai);
+        return { name, args };
+      }),
+      sendFollowUpMessage: vi.fn(), openExternal: vi.fn(),
+    };
+    const bridge = createOpenAiWindowBridge({ openai });
+    expect(bridge.supported).toBe(true);
+    expect(await bridge.callTool("view", { id: 1 })).toEqual({ name: "view", args: { id: 1 } });
+    bridge.sendMessage("Hello");
+    expect(openai.sendFollowUpMessage).toHaveBeenCalledExactlyOnceWith({ prompt: "Hello" });
+    bridge.openLink("https://example.org");
+    expect(() => bridge.openLink("javascript:alert(1)")).toThrow(TypeError);
+    expect(openai.openExternal).toHaveBeenCalledExactlyOnceWith({ href: "https://example.org/" });
+    expect(createOpenAiWindowBridge({}).supported).toBe(false);
+    expect(createOpenAiWindowBridge().callTool("view")).toBeUndefined();
+  });
+});
