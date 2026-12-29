@@ -35,9 +35,8 @@ export function safeCommand(command: unknown): command is string {
 }
 
 function safeArgument(value: unknown): value is string {
-  if (typeof value !== "string" || value.includes("\0")) return false;
-  const argument = value.replace(/^--?[\w-]+=/, "");
-  return !traversal.test(argument) && !(/^(?:[.\/\\]|[a-z]:[\\/])/i.test(argument) && controls.test(argument));
+  // A bare filename can be a path even without a slash or a drive prefix.
+  return typeof value === "string" && !controls.test(value) && !traversal.test(value.replace(/^--?[\w-]+=/, ""));
 }
 
 export function semver(value: string) {
@@ -254,9 +253,11 @@ export function verifyPluginLink({
       (server.disabled !== undefined && server.disabled !== false)) return fail("MCP server is not enabled");
   const { command, args, env } = launcher(server, openCode);
   const reasons: string[] = [];
-  if (!safeCommand(command) || command !== expectedCommand) reasons.push("Command mismatch");
-  if (!Array.isArray(args) || !args.every(safeArgument) ||
-      (expectedArgs && (args.length !== expectedArgs.length || expectedArgs.some((arg, i) => arg !== args[i])))) {
+  if (!safeCommand(command)) reasons.push("Invalid command");
+  else if (command !== expectedCommand) reasons.push("Command mismatch");
+  if (!Array.isArray(args) || !args.every(safeArgument)) {
+    reasons.push("Invalid command arguments");
+  } else if (expectedArgs && (args.length !== expectedArgs.length || expectedArgs.some((arg, i) => arg !== args[i]))) {
     reasons.push("Arguments mismatch");
   }
   if (env !== undefined && !validEnvironment(env)) {

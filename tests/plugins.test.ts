@@ -195,6 +195,27 @@ describe("plugin input boundaries", () => {
     ]);
   });
 
+  it.each(["lib/bad\nfile.js", "--file=lib/bad\tfile.js", "scripts\\bad\rfile.js", "bad\u007ffile.js"])(
+    "rejects control characters in ordinary relative arguments %j at every boundary", arg => {
+      const app = { command: "/bin/node", args: [arg] };
+      const input = { ...manifest, mcpServers: { app } };
+      expect(diagnosePluginBundle({ manifest: input })).toMatchObject([
+        { code: "unsafe-path", severity: "error", path: "mcpServers.app.args[0]" },
+      ]);
+      for (const target of targets) {
+        expect(() => compilePluginBundle(input, target)).toThrow(TypeError);
+        const configJson = JSON.stringify(target === "opencode"
+          ? { mcp: { app: { type: "local", command: [app.command, arg], enabled: true } } }
+          : { mcpServers: { app } });
+        expect(diagnosePluginBundle({ manifest, compiledFiles: { [paths[target]]: configJson } }))
+          .toMatchObject([{ code: "unsafe-path", severity: "error" }]);
+        expect(verifyPluginLink({
+          target, configJson, serverName: "app", expectedCommand: app.command, expectedArgs: [arg],
+        })).toEqual({ linked: false, reasons: ["Invalid command arguments"] });
+      }
+    },
+  );
+
   it("rejects unsafe, inherited, empty and malformed server maps without executing accessors", () => {
     const getter = vi.fn(() => stdio);
     const maps = [
