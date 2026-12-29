@@ -2,6 +2,10 @@ import { createHash } from "node:crypto";
 import { MAX_RESOURCE_BYTES, type AppHtmlSnapshot } from "../contracts/index.js";
 
 export { defineAppSurface } from "../server/surface.js";
+export {
+  buildDeepLinkUrl, decodeDeepLinkState, DeepLinkError, encodeDeepLinkState, parseDeepLinkUrl,
+  type DeepLinkState,
+} from "../contracts/deeplink.js";
 
 export type AppHtmlSource = { build: string } & (
   | { html: string | (() => string) }

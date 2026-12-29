@@ -1,6 +1,7 @@
 import type { Metadata } from "../contracts/index.js";
+import { isVersion, type CallToolOptions } from "../contracts/version.js";
 import {
-  DispatchError, loopbackTransport, postMessageTransport, record, RpcError,
+  checkVersionConflict, DispatchError, loopbackTransport, postMessageTransport, record, RpcError,
   type LoopbackClientOptions, type PostMessageOptions,
 } from "./transport.js";
 
@@ -76,10 +77,20 @@ export function createEndogentClient(options: EndogentClientOptions) {
 
   return {
     initialize,
-    async callTool(name: string, args: Metadata = {}) {
+    async callTool(name: string, args: Metadata = {}, { expectedVersion }: CallToolOptions = {}) {
       const params = { name, arguments: args };
       if (closed) throw new Error("Client closed");
-      return http ? http(params) : hostRequest("tools/call", params);
+      if (expectedVersion === undefined) return http ? http(params) : hostRequest("tools/call", params);
+      if (!isVersion(expectedVersion)) throw new TypeError("Invalid expectedVersion");
+      if (http) return http(params, expectedVersion);
+      try {
+        const result = await hostRequest("tools/call", { ...params, _meta: { expectedVersion } });
+        if (result.isError === true) checkVersionConflict(result.structuredContent, expectedVersion);
+        return result;
+      } catch (error) {
+        if (error instanceof RpcError) checkVersionConflict(error.data, expectedVersion);
+        throw error;
+      }
     },
     /** Reserve the key before sending. A timeout leaves delivery uncertain, so keep the key until close. */
     async sendMessage(content: Content, { idempotencyKey }: { idempotencyKey: string }): Promise<MessageDelivery> {
