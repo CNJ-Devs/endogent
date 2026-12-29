@@ -41,6 +41,10 @@
       "types": "./dist/hosts/opencode.d.ts",
       "import": "./dist/hosts/opencode.js"
     },
+    "./plugins": {
+      "types": "./dist/plugins/index.d.ts",
+      "import": "./dist/plugins/index.js"
+    },
     "./server": {
       "types": "./dist/server/index.d.ts",
       "import": "./dist/server/index.js"
