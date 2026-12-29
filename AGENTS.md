@@ -1,6 +1,8 @@
 # Endogent Agent Instructions
 
-Shared Agent-First embedding foundation for host-embedded surfaces and adapters.
+Keep the runtime headless and dependency-free. It carries public protocols from a host into an embedded application. The application owns presentation, business decisions and durable state. External agent control, network tunneling, device pairing and private host automation belong outside this boundary.
+
+Treat host identity, capabilities and visibility as presentation and routing signals only. Enforce authorization on the server. Require affirmative consent for protected actions and keep protocol stdout free of diagnostics. Keep rendering and asset loading out of the server import graph.
 
 ## Documentation & Governance Rules (`ofidd`)
 
@@ -8,11 +10,11 @@ This repository follows [OFIDD](https://github.com/CNJ-Devs/ofidd). When writing
 
 ## Verification Checks (`trust-gates`)
 
-Before opening or updating a PR—and after any subsequent edits before merge—run deterministic verification on the latest `HEAD` via the zero-copy [`trust-gates`](https://github.com/CNJ-Devs/trust-gates) runner pinned in [`.trust-gates/config.json`](.trust-gates/config.json) (currently configured with a Day-0 empty gate list until source code and tests land):
+Before opening or updating a PR and after subsequent edits before merge, verify the latest change with the zero-copy [trust-gates](https://github.com/CNJ-Devs/trust-gates) runner pinned in [the project config](.trust-gates/config.json). Gate changes require explicit human authorization. Only then add `--human-approved`.
 
-- Local uncommitted edits (ratchet against `HEAD`): `node <trust-gates-skill-dir>/scripts/run-gates.mjs --repo .`
-- Branch verification before PR (ratchet across all branch commits; add `--human-approved` only for explicitly human-authorized gate changes): `node <trust-gates-skill-dir>/scripts/run-gates.mjs --repo . --branch --base "$(git merge-base main HEAD)"`
+- Run `node <trust-gates-skill-dir>/scripts/run-gates.mjs --repo .` for local edits.
+- Run `node <trust-gates-skill-dir>/scripts/run-gates.mjs --repo . --branch --base "$(git merge-base main HEAD)"` for the committed branch.
 
 ## White-Box Alignment & Review (`truth-lines`)
 
-For non-trivial changes in this repository, use the [`truth-lines`](https://github.com/CNJ-Devs/truth-lines) companion skill for pre-code alignment (when applicable) and post-green independent white-box review alongside the deterministic checks above. If it is not installed locally, install it (e.g., `npx skills add CNJ-Devs/truth-lines`) or consult the link above; if unavailable or offline, fall back directly to the `ofidd` skill's `write` playbook.
+For non-trivial changes in this repository, use the [truth-lines](https://github.com/CNJ-Devs/truth-lines) companion skill for pre-code alignment when applicable and independent white-box review after checks pass. If it is not installed locally, install it (e.g., `npx skills add CNJ-Devs/truth-lines`) or consult the link above. If unavailable or offline, fall back directly to the `ofidd` skill's `write` playbook.

@@ -1,0 +1,10 @@
+{
+  "precedence": ["explicit", "host", "capability", "fallback"],
+  "profiles": [
+    { "host": "antigravity", "version": "example", "entrypoint": "aux_pane", "features": { "embedded": true, "sendMessage": true, "updateModelContext": true } },
+    { "host": "antigravity", "version": "example", "entrypoint": "global", "features": { "embedded": true, "sendMessage": false, "updateModelContext": false } },
+    { "host": "antigravity", "version": "example", "entrypoint": "cli", "features": { "embedded": false, "respectsVisibility": false } },
+    { "host": "codex", "version": "example", "entrypoint": "thread", "features": { "preservesConversation": true } },
+    { "host": "codex", "version": "example", "entrypoint": "global", "features": { "preservesConversation": false } }
+  ]
+}

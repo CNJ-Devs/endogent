@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MCP handshake, request metadata and form confirmation",
+  "description": "Method and params or result body, without JSON-RPC framing. The input_required profile covers Endogent's confirmation round trip.",
+  "oneOf": [
+    { "$ref": "#/$defs/initialize" },
+    { "$ref": "#/$defs/initializeResult" },
+    { "$ref": "#/$defs/statelessRequest" },
+    { "$ref": "#/$defs/discoverResult" },
+    { "$ref": "#/$defs/confirmRequest" },
+    { "$ref": "#/$defs/inputRequired" }
+  ],
+  "$defs": {
+    "implementation": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": { "name": { "type": "string" }, "version": { "type": "string" } }
+    },
+    "extensions": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*/(?:[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)?$"
+      },
+      "additionalProperties": { "type": "object" }
+    },
+    "experimental": {
+      "type": "object",
+      "additionalProperties": { "type": "object" }
+    },
+    "clientCapabilities": {
+      "type": "object",
+      "properties": {
+        "elicitation": {
+          "type": "object",
+          "properties": { "form": { "type": "object" }, "url": { "type": "object" } }
+        },
+        "extensions": { "$ref": "#/$defs/extensions" },
+        "experimental": { "$ref": "#/$defs/experimental" }
+      }
+    },
+    "serverCapabilities": {
+      "type": "object",
+      "properties": {
+        "resources": { "type": "object" },
+        "tools": { "type": "object" },
+        "experimental": { "$ref": "#/$defs/experimental" },
+        "extensions": { "$ref": "#/$defs/extensions" }
+      }
+    },
+    "initialize": {
+      "type": "object",
+      "required": ["method", "params"],
+      "properties": {
+        "method": { "const": "initialize" },
+        "params": {
+          "type": "object",
+          "required": ["protocolVersion", "capabilities", "clientInfo"],
+          "properties": {
+            "protocolVersion": { "type": "string", "minLength": 1 },
+            "capabilities": { "$ref": "#/$defs/clientCapabilities" },
+            "clientInfo": { "$ref": "#/$defs/implementation" }
+          }
+        }
+      }
+    },
+    "initializeResult": {
+      "type": "object",
+      "required": ["protocolVersion", "capabilities", "serverInfo"],
+      "properties": {
+        "protocolVersion": { "const": "2025-11-25" },
+        "capabilities": { "$ref": "#/$defs/serverCapabilities" },
+        "serverInfo": { "$ref": "#/$defs/implementation" }
+      }
+    },
+    "requestMeta": {
+      "type": "object",
+      "required": ["io.modelcontextprotocol/protocolVersion", "io.modelcontextprotocol/clientCapabilities"],
+      "properties": {
+        "io.modelcontextprotocol/protocolVersion": { "const": "2026-07-28" },
+        "io.modelcontextprotocol/clientCapabilities": { "$ref": "#/$defs/clientCapabilities" },
+        "io.modelcontextprotocol/clientInfo": { "$ref": "#/$defs/implementation" }
+      }
+    },
+    "statelessRequest": {
+      "type": "object",
+      "required": ["method", "params"],
+      "properties": {
+        "method": { "type": "string", "minLength": 1, "not": { "const": "initialize" } },
+        "params": {
+          "type": "object",
+          "required": ["_meta"],
+          "properties": {
+            "_meta": { "$ref": "#/$defs/requestMeta" },
+            "inputResponses": { "type": "object", "additionalProperties": { "type": "object" } },
+            "requestState": { "type": "string" }
+          }
+        }
+      }
+    },
+    "discover": {
+      "allOf": [
+        { "$ref": "#/$defs/statelessRequest" },
+        { "type": "object", "properties": { "method": { "const": "server/discover" } } }
+      ]
+    },
+    "discoverResult": {
+      "type": "object",
+      "required": ["resultType", "supportedVersions", "capabilities", "ttlMs", "cacheScope"],
+      "properties": {
+        "resultType": { "const": "complete" },
+        "supportedVersions": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "enum": ["2026-07-28", "2025-11-25"] },
+          "contains": { "const": "2026-07-28" }
+        },
+        "capabilities": { "$ref": "#/$defs/serverCapabilities" },
+        "_meta": {
+          "type": "object",
+          "properties": { "io.modelcontextprotocol/serverInfo": { "$ref": "#/$defs/implementation" } }
+        },
+        "ttlMs": { "type": "integer", "minimum": 0 },
+        "cacheScope": { "enum": ["private", "public"] }
+      }
+    },
+    "confirmRequest": {
+      "type": "object",
+      "required": ["method", "params"],
+      "properties": {
+        "method": { "const": "elicitation/create" },
+        "params": {
+          "type": "object",
+          "required": ["mode", "message", "requestedSchema"],
+          "properties": {
+            "mode": { "const": "form" },
+            "message": { "type": "string", "minLength": 1 },
+            "requestedSchema": {
+              "const": {
+                "type": "object",
+                "properties": { "confirm": { "type": "boolean", "default": false } },
+                "required": ["confirm"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "inputRequired": {
+      "type": "object",
+      "required": ["resultType", "inputRequests", "requestState"],
+      "properties": {
+        "resultType": { "const": "input_required" },
+        "inputRequests": {
+          "type": "object",
+          "required": ["confirm"],
+          "properties": { "confirm": { "$ref": "#/$defs/confirmRequest" } }
+        },
+        "requestState": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

@@ -3,5 +3,10 @@
   "version": 2,
   "ref": "4bc2458e9c84b513d79544e65c569f744d367ad1",
   "receiptPath": ".ofidd/runtime/trust-gates/receipt.json",
-  "gates": []
+  "gates": [
+    { "id": "L0:types", "command": "npm run typecheck", "budgetMs": 3500 },
+    { "id": "L0:contracts", "command": "node scripts/check-contracts.mjs", "budgetMs": 1500 },
+    { "id": "L1:behavior", "command": "npm test", "budgetMs": 15000 },
+    { "id": "L1:exports", "command": "npm run test:pack", "budgetMs": 45000 }
+  ]
 }
