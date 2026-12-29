@@ -1,5 +1,6 @@
 import type { Implementation, Metadata } from "../contracts/index.js";
 import { isLoopbackHost, TOOL_PATH, WORKSPACE_HEADER } from "../contracts/loopback.js";
+import { isVersion, VersionConflictError } from "../contracts/version.js";
 
 type MessageListener = (event: { origin: string; source: unknown; data: unknown }) => void;
 
@@ -41,13 +42,21 @@ export function loopbackTransport({ baseUrl, workspaceId, fetch: request = globa
   if (!authority || !isLoopbackHost(authority)) throw new TypeError("Expected a loopback origin");
   if (!workspaceId.trim()) throw new TypeError("Missing workspace ID");
   const { origin } = new URL(baseUrl);
-  return async (params: Metadata) => {
+  return async (params: Metadata, expectedVersion?: string) => {
     const response = await request(origin + TOOL_PATH, {
       method: "POST", redirect: "error", mode: "same-origin",
       // Browsers supply the actual Origin. Other fetch implementations may omit it.
-      headers: { "Content-Type": "application/json", [WORKSPACE_HEADER]: workspaceId, Origin: origin },
+      headers: {
+        "Content-Type": "application/json", [WORKSPACE_HEADER]: workspaceId, Origin: origin,
+        ...(expectedVersion !== undefined && { "If-Match": `"${expectedVersion}"` }),
+      },
       body: JSON.stringify(params),
     });
+    if (response.status === 409 && expectedVersion !== undefined) {
+      let body: unknown;
+      try { body = await response.json(); } catch { throw new LoopbackError(409); }
+      checkVersionConflict(body, expectedVersion);
+    }
     if (response.status < 200 || response.status >= 300) throw new LoopbackError(response.status);
     return response.json();
   };
@@ -57,8 +66,15 @@ export function record(value: unknown): value is Metadata {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export function checkVersionConflict(data: unknown, expectedVersion: string) {
+  if (record(data) && data.code === "version_conflict" && data.refreshRequired === true &&
+      isVersion(data.currentVersion)) {
+    throw new VersionConflictError(expectedVersion, data.currentVersion);
+  }
+}
+
 export class RpcError extends Error {
-  constructor(readonly code: number, message: string) {
+  constructor(readonly code: number, message: string, readonly data?: unknown) {
     super(message);
   }
 }
@@ -106,7 +122,7 @@ export function postMessageTransport(
           if (record(reply.result)) return resolve(reply.result);
           const error = reply.error;
           if (record(error) && typeof error.code === "number" && typeof error.message === "string") {
-            return reject(new RpcError(error.code, error.message));
+            return reject(new RpcError(error.code, error.message, error.data));
           }
           reject(new TypeError("Invalid JSON-RPC response"));
         }

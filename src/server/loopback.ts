@@ -1,5 +1,6 @@
 import type { Metadata } from "../contracts/index.js";
 import { isLoopbackHost, TOOL_PATH, WORKSPACE_HEADER } from "../contracts/loopback.js";
+import { isVersion, VersionConflictError, type CallToolOptions } from "../contracts/version.js";
 import { isRecord } from "./protocol.js";
 
 type Headers = Readonly<Record<string, string | readonly string[] | undefined>>;
@@ -55,7 +56,7 @@ export function guardLoopbackRequest(req: LoopbackRequest, options: LoopbackOpti
 export interface LoopbackBridgeOptions extends LoopbackOptions {
   maxBodyBytes?: number;
   /** The application must authorize each tool and obtain any required consent here. */
-  callTool(name: string, args: Metadata): unknown;
+  callTool(name: string, args: Metadata, context?: CallToolOptions): unknown;
 }
 
 /** Serve GET /health and POST /tools/call on a loopback-only listener. */
@@ -66,6 +67,10 @@ export function createLoopbackBridgeHandler(options: LoopbackBridgeOptions) {
     function send(status: number, body: unknown) {
       const json = JSON.stringify(body);
       if (json === undefined) throw new TypeError("Expected JSON result");
+      if (status === 200 && isRecord(body)) {
+        const version = Object.getOwnPropertyDescriptor(body, "version");
+        if (version?.enumerable && isVersion(version.value)) res.setHeader("ETag", `"${version.value}"`);
+      }
       res.statusCode = status;
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       res.setHeader("Cache-Control", "no-store");
@@ -78,6 +83,11 @@ export function createLoopbackBridgeHandler(options: LoopbackBridgeOptions) {
     const type = header(req, "content-type");
     if (!type || !/^application\/json(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?$/i.test(type)) {
       return send(415, { error: "Expected application/json" });
+    }
+    const match = header(req, "if-match");
+    const expectedVersion = match?.startsWith('"') && match.endsWith('"') ? match.slice(1, -1) : match;
+    if (expectedVersion !== undefined && !isVersion(expectedVersion)) {
+      return send(400, { error: "Invalid If-Match" });
     }
     const oversized = () => send(413, { error: "Body too large" });
     if (Number(header(req, "content-length")) > limit) return oversized();
@@ -99,8 +109,14 @@ export function createLoopbackBridgeHandler(options: LoopbackBridgeOptions) {
       return send(400, { error: "Invalid tool call" });
     }
     try {
-      send(200, await options.callTool(body.name, body.arguments));
-    } catch {
+      const result = expectedVersion === undefined
+        ? await options.callTool(body.name, body.arguments)
+        : await options.callTool(body.name, body.arguments, { expectedVersion });
+      send(200, result);
+    } catch (error) {
+      if (error instanceof VersionConflictError) {
+        return send(error.status, { error: "Version conflict", ...error.data });
+      }
       send(500, { error: "Tool invocation failed" });
     }
   };

@@ -26,3 +26,7 @@ export {
   type LoopbackBridgeOptions, type LoopbackDecision, type LoopbackOptions,
   type LoopbackRequest, type LoopbackResponse,
 } from "./loopback.js";
+export {
+  createMemoryVersionStore, createVersionedGuard, runWithExpectedVersion, type VersionStore,
+} from "./concurrency.js";
+export { VersionConflictError, type CallToolOptions } from "../contracts/version.js";

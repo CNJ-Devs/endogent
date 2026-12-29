@@ -142,3 +142,9 @@ export interface AppSurface {
     }];
   };
 }
+
+export { VersionConflictError, type CallToolOptions } from "./version.js";
+export {
+  buildDeepLinkUrl, decodeDeepLinkState, DeepLinkError, encodeDeepLinkState, parseDeepLinkUrl,
+  type DeepLinkState,
+} from "./deeplink.js";

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   applyHostCssVariables, createEndogentClient, observeAutoResize, onSurfaceVisible,
-  type PostMessageOptions,
+  VersionConflictError, type PostMessageOptions,
 } from "../src/client/index.js";
 import type { Metadata } from "../src/contracts/index.js";
 
@@ -44,6 +44,29 @@ function session(init: Metadata = handshake) {
 afterEach(() => vi.useRealTimers());
 
 describe("MCP Apps channel", () => {
+  it("carries versions outside tool arguments and restores structured conflicts", async () => {
+    const { client, sent, reply } = session();
+    await client.initialize();
+    const error = new VersionConflictError("v1", "v2");
+    const args = { expectedVersion: "application field" };
+    for (const response of [
+      { error: error.toRpcError() },
+      { result: { isError: true, structuredContent: error.data } },
+    ]) {
+      const count = sent.length;
+      const pending = client.callTool("reply", args, { expectedVersion: "v1" });
+      await vi.waitFor(() => expect(sent.length).toBeGreaterThan(count));
+      const frame = sent.at(-1)!;
+      expect(frame.params).toEqual({ name: "reply", arguments: args, _meta: { expectedVersion: "v1" } });
+      reply(frame.id, response);
+      await expect(pending).rejects.toMatchObject({
+        code: "version_conflict", status: 409, expectedVersion: "v1", currentVersion: "v2", refreshRequired: true,
+      });
+    }
+    await expect(client.callTool("reply", {}, { expectedVersion: "" })).rejects.toThrow(TypeError);
+    client.close();
+  });
+
   it("initializes once, filters unrelated frames, and correlates reversed tool replies", async () => {
     const { client, sent, emit, reply, host } = session();
     const a = client.callTool("a", { id: 1 });

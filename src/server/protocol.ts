@@ -5,6 +5,7 @@ import {
   type InitializeResult, type Metadata, type ProtocolVersion, type ServerCapabilities,
 } from "../contracts/index.js";
 import schema from "../contracts/mcp.schema.json" with { type: "json" };
+import { isVersion } from "../contracts/version.js";
 
 const extensionId = new RegExp(schema.$defs.extensions.propertyNames.pattern, "u");
 
@@ -61,6 +62,7 @@ export class UnsupportedProtocolVersionError extends Error {
 }
 
 export interface ProtocolContext {
+  readonly expectedVersion?: string;
   readonly protocolVersion: ProtocolVersion;
   readonly method: string;
   readonly clientInfo?: Implementation;
@@ -77,6 +79,11 @@ export function createProtocolResolver() {
     if (typeof method !== "string" || !method || !isRecord(params)) throw new TypeError("Invalid MCP request");
     const meta = params._meta === undefined ? {} : params._meta;
     if (!isRecord(meta)) throw new TypeError("Invalid MCP request metadata");
+    const versionContext: { expectedVersion?: string } = {};
+    if (method === "tools/call" && Object.hasOwn(meta, "expectedVersion")) {
+      if (!isVersion(meta.expectedVersion)) throw new TypeError("Invalid expectedVersion");
+      versionContext.expectedVersion = meta.expectedVersion;
+    }
     const modern = [PROTOCOL_VERSION, CLIENT_CAPABILITIES, CLIENT_INFO].some(key => Object.hasOwn(meta, key));
 
     if (method === "initialize") {
@@ -102,6 +109,7 @@ export function createProtocolResolver() {
       return {
         method,
         protocolVersion: version,
+        ...versionContext,
         capabilities: capabilities(meta[CLIENT_CAPABILITIES]),
         ...(Object.hasOwn(meta, CLIENT_INFO) && { clientInfo: implementation(meta[CLIENT_INFO]) }),
         ...(Object.hasOwn(params, "requestState") && { requestState: params.requestState }),
@@ -110,7 +118,10 @@ export function createProtocolResolver() {
     }
 
     if (!legacy) throw new TypeError("Expected initialize or per-request MCP metadata");
-    return { method, protocolVersion: LEGACY_VERSION, ...structuredClone(legacy) };
+    return {
+      method, protocolVersion: LEGACY_VERSION, ...structuredClone(legacy),
+      ...versionContext,
+    };
   };
 }
 
