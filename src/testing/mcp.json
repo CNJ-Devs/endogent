@@ -1,0 +1,81 @@
+{
+  "discover": {
+    "method": "server/discover",
+    "params": {
+      "_meta": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {
+          "extensions": { "io.modelcontextprotocol/tasks": {} }
+        }
+      }
+    }
+  },
+  "initialize": {
+    "method": "initialize",
+    "params": {
+      "protocolVersion": "2025-11-25",
+      "clientInfo": { "name": "example-client", "version": "1" },
+      "capabilities": {
+        "elicitation": {},
+        "experimental": { "io.modelcontextprotocol/ui": { "mimeTypes": ["text/html;profile=mcp-app"] } }
+      }
+    }
+  },
+  "initializeResult": {
+    "protocolVersion": "2025-11-25",
+    "serverInfo": { "name": "example-server", "version": "1" },
+    "capabilities": { "tools": {}, "resources": {} }
+  },
+  "discoverResult": {
+    "resultType": "complete",
+    "supportedVersions": ["2026-07-28", "2025-11-25"],
+    "capabilities": { "tools": {}, "resources": {}, "extensions": { "io.modelcontextprotocol/tasks": {} } },
+    "_meta": { "io.modelcontextprotocol/serverInfo": { "name": "example-server", "version": "1" } },
+    "ttlMs": 0,
+    "cacheScope": "private"
+  },
+  "call": {
+    "method": "tools/call",
+    "params": {
+      "name": "apply_change",
+      "_meta": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": { "name": "example-client", "version": "2" },
+        "io.modelcontextprotocol/clientCapabilities": {
+          "elicitation": { "form": {} },
+          "extensions": { "io.modelcontextprotocol/ui": { "mimeTypes": ["text/html;profile=mcp-app"] } }
+        }
+      }
+    }
+  },
+  "inputRequired": {
+    "resultType": "input_required",
+    "inputRequests": {
+      "confirm": {
+        "method": "elicitation/create",
+        "params": {
+          "mode": "form",
+          "message": "Apply the change?",
+          "requestedSchema": {
+            "type": "object",
+            "properties": { "confirm": { "type": "boolean", "default": false } },
+            "required": ["confirm"]
+          }
+        }
+      }
+    },
+    "requestState": "example-round"
+  },
+  "retry": {
+    "method": "tools/call",
+    "params": {
+      "name": "apply_change",
+      "_meta": {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": { "elicitation": { "form": {} } }
+      },
+      "requestState": "example-round",
+      "inputResponses": { "confirm": { "action": "accept", "content": { "confirm": true } } }
+    }
+  }
+}

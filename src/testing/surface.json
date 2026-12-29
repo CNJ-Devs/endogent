@@ -1,0 +1,32 @@
+{
+  "mimeType": "text/html;profile=mcp-app",
+  "maxResourceBytes": 10485760,
+  "maxToolResultBytes": 1048576,
+  "cspCases": [
+    {
+      "profile": "antigravity",
+      "requested": {
+        "resourceDomains": ["blob:", "https://static.example.org", "https://static.example.org/image", "'self'"],
+        "connectDomains": ["wss://*.example.org:8443", "ws://localhost:7000", "https://example.org?x"],
+        "frameDomains": ["http://localhost:3000", "http://localhost:3000", "data:"],
+        "baseUriDomains": ["https://example.org", "*", "blob:"]
+      },
+      "expected": {
+        "resourceDomains": ["https://static.example.org"],
+        "connectDomains": ["wss://*.example.org:8443", "ws://localhost:7000"],
+        "frameDomains": ["http://localhost:3000"],
+        "baseUriDomains": ["https://example.org"]
+      }
+    },
+    {
+      "profile": "codex",
+      "requested": { "resourceDomains": ["https://media.example.org", "blob:"], "frameDomains": ["blob:"] },
+      "expected": { "resourceDomains": ["https://media.example.org", "blob:"], "frameDomains": [] }
+    },
+    {
+      "profile": "universal",
+      "requested": { "resourceDomains": ["blob:", "https://media.example.org"] },
+      "expected": { "resourceDomains": ["https://media.example.org"] }
+    }
+  ]
+}
