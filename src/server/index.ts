@@ -5,6 +5,13 @@ export {
 export {
   confirmAction, ConfirmationUnavailableError, type Confirmation, type ConfirmationOptions,
 } from "./confirmation.js";
+export {
+  canonicalizeJson, createMemoryApprovalStore, type ApprovalBinding, type ApprovalStore,
+} from "./approval.js";
+export {
+  createMemoryIdempotencyStore, executeConfirmedAction, IdempotencyConflictError,
+  type ActionIdentity, type ExecutionOptions, type ExecutionPhase, type ExecutionResult, type IdempotencyStore,
+} from "./execution.js";
 export { resolveRoute, supportsApps, type HostSignals, type Route } from "./routing.js";
 export {
   assertCallToolResultBudget, compileCsp, defineAppOnlyToolMeta, defineAppSurface,
