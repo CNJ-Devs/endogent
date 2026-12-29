@@ -8,6 +8,10 @@
   "engines": { "node": ">=22.13" },
   "files": ["dist"],
   "exports": {
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "import": "./dist/client/index.js"
+    },
     "./contracts": {
       "types": "./dist/contracts/index.d.ts",
       "import": "./dist/contracts/index.js"

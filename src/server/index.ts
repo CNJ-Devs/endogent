@@ -14,3 +14,8 @@ export {
   type Progress, type ProgressNotification, type Task, type TaskDetail, type TaskHooks,
 } from "./operations.js";
 export { isolateStdio } from "./stdio.js";
+export {
+  createLoopbackBridgeHandler, guardLoopbackRequest,
+  type LoopbackBridgeOptions, type LoopbackDecision, type LoopbackOptions,
+  type LoopbackRequest, type LoopbackResponse,
+} from "./loopback.js";
