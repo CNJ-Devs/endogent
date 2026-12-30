@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { isBuiltin } from "node:module";
 import { dirname, relative, resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
 import ts from "typescript";
 
 const json = path => JSON.parse(readFileSync(path, "utf8"));
 const manifest = json("package.json");
-for (const key of ["dependencies", "optionalDependencies", "peerDependencies", "bundledDependencies", "bundleDependencies"]) {
-  assert.equal(Object.keys(manifest[key] ?? {}).length, 0, `Unexpected runtime dependency in ${key}`);
-}
+const runtimeDependencies = Object.keys({
+  ...manifest.dependencies, ...manifest.optionalDependencies, ...manifest.peerDependencies,
+}).filter(pkg => pkg !== manifest.name);
 
 const sources = readdirSync("src", { recursive: true }).filter(file => /\.[cm]?[jt]sx?$/.test(file));
 assert.ok(sources.length > 0);
@@ -19,17 +20,24 @@ for (const file of sources) {
   function checkImport(specifier) {
     assert.ok(ts.isStringLiteral(specifier), `${file}: runtime imports must be statically resolvable`);
     const name = specifier.text;
+    if (/^\.{1,2}\//.test(name)) {
+      const target = relative("src", resolve(dirname(path), name)).split(/[\\/]/)[0];
+      assert.ok(target === layer || target === "contracts" || (layer === "surface" && target === "server"),
+        `${file}: unexpected dependency on ${name}`);
+      return;
+    }
+    assert.ok(layer !== "contracts" && layer !== "client", `${file}: portable layers cannot import ${name}`);
     if (["node:console", "node:module"].includes(name) && layer === "server") return;
     if (name === "node:crypto" && layer === "surface") return;
-    assert.match(name, /^\.{1,2}\//, `${file}: undeclared runtime dependency ${name}`);
-    const target = relative("src", resolve(dirname(path), name)).split(/[\\/]/)[0];
-    assert.ok(target === layer || target === "contracts" || (layer === "surface" && target === "server"),
-      `${file}: unexpected dependency on ${name}`);
+    const declared = runtimeDependencies.some(pkg => name === pkg || name.startsWith(`${pkg}/`));
+    assert.ok(declared && !isBuiltin(name), `${file}: undeclared or disallowed runtime dependency ${name}`);
   }
   function visit(node) {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
       checkImport(node.moduleSpecifier);
     }
+    if (ts.isExternalModuleReference(node)) checkImport(node.expression);
+    if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) checkImport(node.argument.literal);
     if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
         (ts.isIdentifier(node.expression) && node.expression.text === "require"))) {
       checkImport(node.arguments[0]);

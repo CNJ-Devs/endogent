@@ -1,6 +1,8 @@
 # Endogent Agent Instructions
 
-Keep the runtime headless and dependency-free. It carries public protocols from a host into an embedded application. The application owns presentation, business decisions and durable state. External agent control, network tunneling, device pairing and private host automation belong outside this boundary.
+Keep the runtime headless. It carries public protocols from a host into an embedded application. The application owns presentation, business decisions and durable state. External agent control, network tunneling, device pairing and private host automation belong outside this boundary.
+
+Keep the portable `contracts` and browser `client` layers free of external packages and Node.js built-ins. In higher layers, keep runtime dependencies to a strict minimum, use only pure libraries and justify each one. Never pull in UI frameworks, databases or host-specific stacks.
 
 Treat host identity, capabilities and visibility as presentation and routing signals only. Enforce authorization on the server. Require affirmative consent for protected actions and keep protocol stdout free of diagnostics. Keep rendering and asset loading out of the server import graph.
 
