@@ -10,7 +10,7 @@ The portable `contracts` and browser `client` layers run without external packag
 - **Server primitives (`endogent/server`)** — Protocol negotiation (`initialize`, `server/discover`), fail-closed digest-bound `confirmAction`, CSP compilation, `defineAppSurface`, and `isolateStdio` to keep JSON-RPC stdout clean.
 - **Surface packaging (`endogent/surface`)** — Deterministic `snapshotAppHtml` bundling and integrity hashing for `ui://` resources without coupling rendering into the server import graph.
 - **Browser client (`endogent/client`)** — Lightweight SEP-1865 `postMessage` and loopback transports (`createEndogentClient`), host-to-app JSON-RPC handling, dual-axis `observeAutoResize`, and `applyHostCssVariables`.
-- **Host profiles (`endogent/hosts`)** — Detection, routing precedence, and host surface metadata helpers across Antigravity, Codex, Claude, Cursor, OpenCode, and universal SEP-1865 hosts.
+- **Host profiles (`endogent/hosts`)** — Detection, routing precedence, and host surface metadata helpers across Antigravity, Codex, Claude, Cursor, OpenCode, VS Code, and universal SEP-1865 hosts.
 - **Plugin compiler (`endogent/plugins`)** — Portable multi-host plugin bundle compilation, standalone MCP JSON/TOML configuration formatting, and link/manifest diagnostics.
 - **Conformance fixtures (`endogent/testing`)** — Golden MCP, host, and surface test vectors shared across consumers.
 

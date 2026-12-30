@@ -137,6 +137,23 @@ describe("portable plugin compiler", () => {
 });
 
 describe("standalone MCP configuration", () => {
+  it("emits VS Code servers with editor transport types and no bundle metadata", () => {
+    const format = (server: PortableMcpServer) => formatStandaloneMcpConfig("my.tools", server, "vscode");
+    const local = { type: "stdio", command: stdio.command, args: stdio.args, env: { LANGUAGE: "en", MODE: "test" } };
+    expect(format(stdio)).toEqual({
+      target: "vscode", format: "json", content: JSON.stringify({ servers: { "my.tools": local } }, null, 2) + "\n",
+    });
+    expect(JSON.parse(format({ command: "node" }).content)).toEqual({
+      servers: { "my.tools": { type: "stdio", command: "node" } },
+    });
+    for (const type of ["http", "streamable-http", "remote", "sse", undefined] as const) {
+      const server = type ? { type, url: remote.url } : { url: remote.url };
+      expect(JSON.parse(format(server).content)).toEqual({
+        servers: { "my.tools": { type: type === "sse" ? "sse" : "http", url: remote.url } },
+      });
+    }
+  });
+
   it.each(["antigravity", "claude", "cursor", "generic", "opencode"] as const)(
     "uses the %s bundle server mapping without plugin metadata", target => {
       const host = target === "generic" ? "claude" : target;
@@ -193,7 +210,7 @@ describe("standalone MCP configuration", () => {
       { url: "file:///app" }, { url: "https:///app" }, { type: "stdio", url: remote.url },
       Object.defineProperty({}, "command", { enumerable: true, get: getter }),
     ];
-    for (const target of [...targets, "generic"] as const) {
+    for (const target of [...targets, "generic", "vscode"] as const) {
       for (const name of ["", "__proto__", "constructor", "a..b", "../app", "x]\n[other", "bad key"]) {
         expect(() => formatStandaloneMcpConfig(name, stdio, target)).toThrow(TypeError);
       }

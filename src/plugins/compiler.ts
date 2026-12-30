@@ -58,6 +58,9 @@ function compileServer(
       type: "local", command: [command, ...(args ?? [])], enabled: true, environment: env,
     };
   }
+  if (target === "vscode") {
+    return url === undefined ? { type: "stdio", command, args, env } : { type: type === "sse" ? "sse" : "http", url };
+  }
   if (url !== undefined) return { type, url };
   // Codex 0.178 rejects the stdio transport discriminator in .mcp.json.
   return { type: target === "codex" ? undefined : type, command, args, env };
@@ -96,15 +99,17 @@ function codexToml(name: string, { command, args, env, url }: PortableMcpServer)
 export function formatStandaloneMcpConfig(
   serverName: string, server: PortableMcpServer, target: StandaloneMcpConfig["target"],
 ): StandaloneMcpConfig {
-  if (target !== "generic" && !targets.includes(target)) throw new TypeError("Unsupported plugin target");
+  if (target !== "generic" && target !== "vscode" && !targets.includes(target)) {
+    throw new TypeError("Unsupported plugin target");
+  }
   const data = snapshot(server);
   validateServer(serverName, data);
   // Bundle compilation checks argument paths in the plugin doctor.
   if (data.args && !data.args.every(safeArgument)) throw new TypeError("Unsafe MCP server argument");
   if (target === "codex") return { target, format: "toml", content: codexToml(serverName, data) };
   const servers = { [serverName]: compileServer(data, target) };
-  const content = prettyJson(target === "opencode" ? { mcp: servers } : { mcpServers: servers });
-  return { target, format: "json", content };
+  const root = target === "opencode" ? "mcp" : target === "vscode" ? "servers" : "mcpServers";
+  return { target, format: "json", content: prettyJson({ [root]: servers }) };
 }
 
 function relative(path: string): string {
