@@ -2,7 +2,7 @@ import {
   APP_EXTENSION, APP_MIME_TYPE, type HostProfile, type Metadata, type ROUTING_PRECEDENCE,
 } from "../contracts/index.js";
 import { antigravityProfile } from "./antigravity.js";
-import { claudeProfile, supportsClaudeChannel } from "./claude.js";
+import { claudeProfile, isClaudeDesktopAgent, supportsClaudeChannel } from "./claude.js";
 import { codexProfile } from "./codex.js";
 import { cursorProfile, isCursorClient } from "./cursor.js";
 import { isOpenCodeClient, opencodeProfile } from "./opencode.js";
@@ -29,7 +29,7 @@ export function normalizeHostId(name: string): HostId | undefined {
   if (/^(?:google)?antigravity(?:ide|cli)?$/.test(key)) return "antigravity";
   if (/^(?:openai)?codex(?:desktop|cli(?:rs)?|vscode)?$/.test(key)) return "codex";
   if (/^(?:openai)?chatgpt(?:web|desktop)?$/.test(key)) return "codex";
-  if (/^(?:anthropic)?claude(?:ai|code|desktop|cli)?$/.test(key)) return "claude";
+  if (/^(?:anthropic)?claude(?:ai|code|desktop|cli)?$/.test(key) || isClaudeDesktopAgent(name)) return "claude";
   if (isCursorClient(name)) return "cursor";
   if (isOpenCodeClient(name)) return "opencode";
   if (isVSCodeClient(name)) return "vscode";
@@ -89,6 +89,7 @@ function defaultEntrypoint(host: HostId, { explicitHost, clientInfo, env }: Host
   const primary = HOST_PROFILES.find(row => row.host === host)!.entrypoint;
   for (const name of [explicitHost, clientInfo?.name, env?.TERM_PROGRAM]) {
     if (!name || normalizeHostId(name) !== host) continue;
+    if (isClaudeDesktopAgent(name)) return "desktop";
     const key = clientKey(name);
     if (key === host) continue;
     if (/(?:cli(?:rs)?|claudecode|cursoragent)$/.test(key)) return "cli";

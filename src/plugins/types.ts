@@ -20,7 +20,9 @@ export type PortableMcpServer = {
   readonly env?: never;
 };
 
-export interface PortablePluginManifest {
+export type PluginHooks = string | Readonly<Record<string, unknown>>;
+
+export interface PortablePluginManifest<Hooks extends PluginHooks = string> {
   readonly name: string;
   readonly version: string;
   readonly description: string;
@@ -35,7 +37,8 @@ export interface PortablePluginManifest {
   readonly skillsDir?: string;
   readonly commandsDir?: string;
   readonly rulesDir?: string;
-  readonly hooks?: string;
+  /** Paths are portable across hook-aware targets. Inline definitions are specific to Claude. */
+  readonly hooks?: Hooks;
   readonly interface?: {
     readonly displayName?: string;
     readonly shortDescription?: string;
@@ -70,8 +73,8 @@ export interface CompiledPluginBundle {
   readonly diagnostics: readonly PluginDiagnostic[];
 }
 
-export interface PluginDoctorOptions {
-  readonly manifest: PortablePluginManifest;
+export interface PluginDoctorOptions<Hooks extends PluginHooks = string> {
+  readonly manifest: PortablePluginManifest<Hooks>;
   readonly compiledFiles?: Readonly<Record<string, string>>;
   readonly previousVersion?: string;
   readonly htmlSnapshots?: readonly { readonly uri: string; readonly html: string; readonly expectedBuild?: string }[];

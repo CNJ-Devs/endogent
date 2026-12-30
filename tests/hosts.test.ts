@@ -8,7 +8,7 @@ import {
   defineCodexSurfaceMeta, defineCursorSurfaceMeta, defineOpenCodeSurfaceMeta, defineVSCodeSurfaceMeta, detectHost,
   isCursorClient, isOpenAiNavigateNotification, isOpenCodeClient, isVSCodeClient, normalizeHostId, opencodeProfile,
   resolveHostProfile, supportsClaudeChannel, vscodeProfile, type AntigravitySurfaceEntrypoint, type CodexSurfaceEntrypoint,
-  type OpenAiNavigateNotification, type WebMcpTool,
+  type CodexSurfaceOptions, type OpenAiNavigateNotification, type WebMcpTool,
 } from "../src/hosts/index.js";
 import { supportsApps } from "../src/server/routing.js";
 import { hostFixtures } from "../src/testing/index.js";
@@ -116,7 +116,8 @@ describe("host signals and negotiated capabilities", () => {
     ["chatgpt", "codex", "thread"], ["openai-chatgpt", "codex", "thread"],
     ["chatgpt-web", "codex", "thread"], ["chatgpt-desktop", "codex", "thread"],
     [" OpenAI.ChatGPT_Web ", "codex", "thread"], ["OpenAI ChatGPT Desktop", "codex", "thread"],
-    ["Claude Desktop", "claude", "desktop"], ["claude-code", "claude", "cli"],
+    ["Claude Desktop", "claude", "desktop"], ["claude-code", "claude", "cli"], ["claude-ai", "claude", "desktop"],
+    ["local-agent-mode-marshai", "claude", "desktop"], ["local-agent-mode-visel", "claude", "desktop"],
     ["Cursor IDE", "cursor", "ide"], ["cursor-agent", "cursor", "cli"],
     ["OpenCode.AI", "opencode", "ide"], ["open_code_cli", "opencode", "cli"],
     ["VS Code", "vscode", "ide"], ["vscode-insiders", "vscode", "ide"],
@@ -127,6 +128,19 @@ describe("host signals and negotiated capabilities", () => {
     expect(normalizeHostId(name)).toBe(host);
     expect(resolveHostProfile({ clientInfo: { name }, capabilities: apps })).toMatchObject({ host, entrypoint });
     expect(resolveHostProfile({ explicitHost: name, capabilities: apps })).toMatchObject({ host, entrypoint });
+  });
+
+  it("keeps Claude Desktop Code-tab server names independent of CLI hints and channel support", () => {
+    const clientInfo = { name: "local-agent-mode-sample-cli", version: "1.0.0" };
+    const hints = { clientInfo, capabilities: apps, env: { CLAUDECODE: "1", CLAUDE_CODE_ENTRYPOINT: "cli" } };
+    expect(detectHost(hints)).toEqual({ host: "claude", source: "host" });
+    expect(resolveHostProfile(hints)).toEqual(claudeProfile("desktop", "1.0.0"));
+    expect(resolveHostProfile({ ...hints, entrypoint: "cli" })).toEqual(claudeProfile("cli", "1.0.0"));
+    expect(resolveHostProfile({ clientInfo }).features.embedded).toBe(false);
+    expect(detectHost({ ...hints, explicitHost: "cursor" })).toEqual({ host: "cursor", source: "explicit" });
+    for (const name of ["local-agent-mode", "local-agent-mode- ", "localagentmode-app", "other-local-agent-mode-app"]) {
+      expect(normalizeHostId(name)).toBeUndefined();
+    }
   });
 
   it("bounds VS Code aliases and keeps inherited editor hints below more specific host signals", () => {
@@ -272,10 +286,12 @@ describe("host signals and negotiated capabilities", () => {
   });
 
   it("probes Claude channel declarations independently of app support", () => {
+    expect(supportsClaudeChannel()).toBe(false);
+    expect(supportsClaudeChannel({ extensions: { "claude/channel": {} } })).toBe(true);
     expect(supportsClaudeChannel({ experimental: { "claude/channel": {} } })).toBe(true);
     expect(supportsClaudeChannel({ "claude/channel": true })).toBe(true);
     expect(supportsClaudeChannel(apps)).toBe(false);
-    for (const value of [false, null, [], 1, "yes"]) {
+    for (const value of [false, null, [], 1, "yes", { enabled: false }, { disabled: true }]) {
       expect(supportsClaudeChannel({ extensions: { "claude/channel": value }, "claude/channel": true })).toBe(false);
     }
   });
@@ -353,7 +369,13 @@ describe("portable surface metadata", () => {
       "openai/outputTemplate": resourceUri, "openai/widgetAccessible": true,
       "openai/widgetCSP": { resource_domains: resourceDomains, connect_domains: connectDomains, frame_domains: frameDomains },
     });
-    expect(defineCodexSurfaceMeta({ resourceUri })).toEqual({
+    interface AppOptions extends CodexSurfaceOptions { name: string }
+    const options: AppOptions = { resourceUri, name: "example" };
+    const widget = (options: CodexSurfaceOptions) => defineCodexSurfaceMeta(options);
+    const defaults = widget(options);
+    expectTypeOf(defaults["openai/widgetAccessible"]).toEqualTypeOf<boolean>();
+    expectTypeOf(defaults["openai/widgetCSP"].connect_domains).toEqualTypeOf<readonly string[]>();
+    expect(defaults).toEqual({
       ui: { resourceUri }, "openai/ui": { entrypoints: [{ type: "thread" }] }, "openai/outputTemplate": resourceUri,
       "openai/widgetAccessible": false, "openai/widgetCSP": { connect_domains: [], resource_domains: [] },
     });
@@ -365,6 +387,46 @@ describe("portable surface metadata", () => {
         expect(() => defineCodexSurfaceMeta({ resourceUri, allowBlob: true, csp })).toThrow(TypeError);
       }
     }
+  });
+
+  it("preserves distinct global greetings and omits only legacy widget fields on opt-out", () => {
+    const global = { type: "global", greeting: "Welcome back" } as const;
+    const csp = { connectDomains: ["https://example.org"], frameDomains: ["https://frame.example.org"] };
+    const options = {
+      resourceUri, entrypoints: [global, "thread", global, { type: "global", greeting: "" }, "global"],
+      csp, widgetAccessible: true, scrollable: true, prefersBorder: false,
+    } as const;
+    const pureOptions: CodexSurfaceOptions<false> = { ...options, legacyWidgetMeta: false };
+    const pure = defineCodexSurfaceMeta(pureOptions);
+    expect(pure).toStrictEqual({
+      ui: { resourceUri, csp, scrollable: true, prefersBorder: false },
+      "openai/ui": { entrypoints: [global, { type: "thread" }, { type: "global", greeting: "" }, { type: "global" }] },
+    });
+    expect(pure["openai/ui"].entrypoints[0]).not.toBe(global);
+    expectTypeOf(pure).not.toHaveProperty("openai/outputTemplate");
+    const legacy = defineCodexSurfaceMeta(options);
+    expectTypeOf(legacy["openai/widgetAccessible"]).toEqualTypeOf<boolean>();
+    expect(legacy).toStrictEqual(defineCodexSurfaceMeta({ ...options, legacyWidgetMeta: true }));
+    expect(legacy["openai/ui"]).toStrictEqual(pure["openai/ui"]);
+    expect(legacy["openai/widgetCSP"].frame_domains).toEqual(csp.frameDomains);
+    const configure = (legacyWidgetMeta: boolean) => defineCodexSurfaceMeta({ ...options, legacyWidgetMeta });
+    expectTypeOf(configure(true)["openai/widgetAccessible"]).toEqualTypeOf<boolean | undefined>();
+    expect(configure(false)).toStrictEqual(pure);
+    expect(() => defineCodexSurfaceMeta({ resourceUri, legacyWidgetMeta: false, csp: { resourceDomains: ["*"] } }))
+      .toThrow(TypeError);
+  });
+
+  it("rejects invalid Codex greetings, misplaced fields and non-boolean widget flags", () => {
+    for (const value of [null, false, 0, {}, []]) {
+      expect(() => defineCodexSurfaceMeta({ resourceUri, legacyWidgetMeta: false, entrypoints: [
+        { type: "global", greeting: fromWire(value) },
+      ] })).toThrow(TypeError);
+    }
+    for (const value of [null, 0, "false"]) {
+      expect(() => defineCodexSurfaceMeta({ resourceUri, legacyWidgetMeta: fromWire(value) })).toThrow(TypeError);
+    }
+    expect(() => defineCodexSurfaceMeta({ resourceUri, entrypoints: [fromWire({ type: "thread", greeting: "Hi" })] }))
+      .toThrow(TypeError);
   });
 
   it("snapshots typed OpenAI entrypoints, including website patterns and file extensions", () => {

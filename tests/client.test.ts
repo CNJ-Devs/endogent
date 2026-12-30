@@ -368,6 +368,20 @@ describe("MCP Apps channel", () => {
     client.close();
   });
 
+  it("completes the embedded handshake even when the page has a window.openai shim", async () => {
+    const callTool = vi.fn();
+    vi.stubGlobal("window", { openai: { callTool }, parent: {} });
+    try {
+      const { client, sent } = session();
+      await client.initialize();
+      expect(sent.map(frame => frame.method)).toEqual(["ui/initialize", "ui/notifications/initialized"]);
+      expect(callTool).not.toHaveBeenCalled();
+      client.close();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("merges partial host context, replays the latest snapshot and unsubscribes", async () => {
     const { client, emit } = session();
     const handler = vi.fn();
@@ -541,6 +555,25 @@ describe("headless lifecycle", () => {
     const style = { setProperty: vi.fn() };
     applyHostCssVariables(style, { color: "red", "--accent": "blue", "--": "x", "--a;b": "x", "--count": 1 });
     expect(style.setProperty).toHaveBeenCalledExactlyOnceWith("--accent", "blue");
+  });
+
+  it("syncs the root color scheme for light-dark variables across host theme changes", async () => {
+    const variables = { "--ink": "light-dark(black, white)", "color-scheme": "normal" };
+    const { client, emit } = session({ ...handshake, hostContext: { theme: "dark", styles: { variables } } });
+    const root = new Map<string, string>();
+    const style = { setProperty: (name: string, value: string) => root.set(name, value) };
+    client.onHostContext(({ theme, styles }) => {
+      applyHostCssVariables(style, (styles as { variables: Metadata }).variables, theme);
+    });
+    await client.initialize();
+    expect(Object.fromEntries(root)).toEqual({ "--ink": variables["--ink"], "color-scheme": "dark" });
+    emit({ jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: { theme: "light" } });
+    expect(root.get("color-scheme")).toBe("light");
+    for (const theme of [undefined, null, "system", "dark light", {}]) {
+      applyHostCssVariables(style, variables, theme);
+      expect(root.get("color-scheme")).toBe("light");
+    }
+    client.close();
   });
 
   it("coalesces bursts and stops feedback loops without blocking later changes", () => {

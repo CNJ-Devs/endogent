@@ -1,9 +1,12 @@
 import type { Metadata } from "../contracts/index.js";
 
+/** Pass the root style and hostContext.theme so light-dark() values follow the host. */
 export function applyHostCssVariables(
   styleTarget: { setProperty(name: string, value: string): void },
   variables: Metadata,
+  theme?: unknown,
 ): void {
+  if (theme === "light" || theme === "dark") styleTarget.setProperty("color-scheme", theme);
   for (const [name, value] of Object.entries(variables)) {
     if (/^--[a-z0-9_-]+$/i.test(name) && typeof value === "string") styleTarget.setProperty(name, value);
   }

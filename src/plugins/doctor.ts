@@ -1,4 +1,6 @@
-import type { PluginDiagnostic, PluginDoctorOptions, PluginLinkExpectation, PluginLinkResult, PluginTarget } from "./types.js";
+import type {
+  PluginDiagnostic, PluginDoctorOptions, PluginHooks, PluginLinkExpectation, PluginLinkResult, PluginTarget,
+} from "./types.js";
 
 export const targets: readonly PluginTarget[] = ["antigravity", "codex", "claude", "cursor", "opencode"];
 
@@ -124,7 +126,7 @@ function launcher(server: Record<string, unknown>, openCode: boolean) {
 
 export function diagnosePluginBundle({
   manifest, compiledFiles, previousVersion, htmlSnapshots, requireAbsoluteCommand,
-}: PluginDoctorOptions): readonly PluginDiagnostic[] {
+}: PluginDoctorOptions<PluginHooks>): readonly PluginDiagnostic[] {
   const issues: PluginDiagnostic[] = [];
   function report(code: PluginDiagnostic["code"], path: string, message: string, severity: PluginDiagnostic["severity"] = "error") {
     issues.push(Object.freeze({ code, severity, path, message }));
@@ -134,13 +136,16 @@ export function diagnosePluginBundle({
       report("unsafe-path", path, "Expected a relative path inside the plugin bundle");
     }
   }
-  function assets(data: Record<string, unknown>, prefix: string) {
+  function assets(data: Record<string, unknown>, file?: string) {
+    const prefix = file ? file + "#" : "";
     for (const key of ["skillsDir", "rulesDir", "commandsDir", "skills", "rules", "commands"]) {
       const value = data[key];
       if (Array.isArray(value)) value.forEach((item, i) => checkPath(item, prefix + key + "[" + i + "]", true));
       else checkPath(value, prefix + key, true);
     }
-    for (const key of ["logo", "hooks"]) checkPath(data[key], prefix + key);
+    checkPath(data.logo, prefix + "logo");
+    const inlineHooks = !file || /(?:^|\/)\.claude-plugin\/plugin\.json$/.test(file);
+    if (!inlineHooks || !record(data.hooks)) checkPath(data.hooks, prefix + "hooks");
     if (typeof data.mcpServers === "string") checkPath(data.mcpServers, prefix + "mcpServers");
     if (record(data.interface)) {
       for (const key of ["logo", "composerIcon"]) checkPath(data.interface[key], prefix + "interface." + key);
@@ -165,7 +170,7 @@ export function diagnosePluginBundle({
     if (!safeArgument(value)) report("unsafe-path", path, "Unsafe command argument path");
   }
 
-  assets({ ...manifest }, "");
+  assets({ ...manifest });
   if (!semver(manifest.version) || (previousVersion !== undefined && !newer(manifest.version, previousVersion))) {
     report("stale-version", "version", "Expected strict SemVer and an increase over the previous version");
   }
@@ -200,7 +205,7 @@ export function diagnosePluginBundle({
     if (file === "plugin.json" || file === "marketplace.json") {
       const data = parseObject(text);
       if (!data) continue;
-      if (file === "plugin.json") assets(data, path + "#");
+      if (file === "plugin.json") assets(data, path);
       else if (Array.isArray(data.plugins)) {
         data.plugins.forEach((entry, i) => {
           if (!record(entry)) return;
