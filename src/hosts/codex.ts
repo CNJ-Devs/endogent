@@ -1,20 +1,63 @@
 import type { Metadata } from "../contracts/index.js";
-import { conversation, embedded, profile } from "./shared.js";
-import { surfaceEntrypoints, surfaceMeta, type SurfaceMetaOptions } from "./surface.js";
+import { conversation, embedded, profile, record } from "./shared.js";
+import { isDomainName, surfaceEntrypoints, surfaceMeta, type SurfaceMetaOptions } from "./surface.js";
 
-const surfaces = ["thread", "global"] as const;
-export type CodexEntrypoint = typeof surfaces[number] | "cli";
+export type CodexSurfaceEntrypoint =
+  | { type: "thread" }
+  | { type: "global" }
+  | { type: "deepLink"; patterns: readonly string[] }
+  | { type: "file"; extensions: readonly string[] };
+export type CodexEntrypoint = CodexSurfaceEntrypoint["type"] | "cli";
 
 export function codexProfile(entrypoint: CodexEntrypoint, version?: string) {
-  return profile("codex", entrypoint, version, entrypoint === "thread" || entrypoint === "global" ? {
+  const surface = ["thread", "global", "deepLink", "file"].includes(entrypoint);
+  return profile("codex", entrypoint, version, surface ? {
     ...(entrypoint === "thread" ? conversation : embedded), webMcp: true, openaiWidget: true,
   } : {});
 }
 
 export interface CodexSurfaceOptions extends SurfaceMetaOptions {
-  entrypoints?: readonly (typeof surfaces[number])[];
+  entrypoints?: readonly ("thread" | "global" | CodexSurfaceEntrypoint)[];
   widgetAccessible?: boolean;
   allowBlob?: boolean;
+}
+
+function isDeepLinkPattern(value: string) {
+  // Only the authority has host-specific restrictions. Preserve URLPattern syntax in the path and query.
+  const origin = /^https?:\/\/[^/?#]+/i.exec(value)?.[0];
+  if (!origin || /[\\@%]|:$/.test(origin) || /[\s\u0000-\u001f\u007f]/.test(value)) {
+    return false;
+  }
+  const address = origin.replace(/:\*$/, "");
+  if (!URL.canParse(address)) return false;
+  const host = new URL(address).hostname.replace(/^\*\./, "");
+  return host.length <= 253 && host.includes(".") && !/^\d+\.\d+\.\d+\.\d+$/.test(host) && isDomainName(host);
+}
+
+function isFileExtension(value: string) {
+  return value.startsWith(".") && !/[,*/\\\s\u0000-\u001f\u007f]/.test(value) &&
+    value.slice(1).split(".").every(Boolean);
+}
+
+function entrypointList(value: unknown, valid: (item: string) => boolean): string[] {
+  if (!Array.isArray(value) || !value.length) throw new TypeError("Expected a non-empty entrypoint list");
+  const items = [...value];
+  if (items.some(item => typeof item !== "string" || !valid(item))) throw new TypeError("Invalid entrypoint list item");
+  return items;
+}
+
+function codexEntrypoint({ type, patterns, extensions }: Metadata): CodexSurfaceEntrypoint {
+  switch (type) {
+    case "thread":
+    case "global":
+      return { type };
+    case "deepLink":
+      return { type, patterns: entrypointList(patterns, isDeepLinkPattern) };
+    case "file":
+      return { type, extensions: entrypointList(extensions, isFileExtension) };
+    default:
+      throw new RangeError("Unsupported Codex entrypoint");
+  }
 }
 
 export function defineCodexSurfaceMeta(options: CodexSurfaceOptions) {
@@ -23,7 +66,7 @@ export function defineCodexSurfaceMeta(options: CodexSurfaceOptions) {
   const { connectDomains = [], resourceDomains = [], frameDomains } = ui.csp ?? {};
   return {
     ui,
-    "openai/ui": { entrypoints: surfaceEntrypoints(entrypoints, surfaces) },
+    "openai/ui": { entrypoints: surfaceEntrypoints(entrypoints, codexEntrypoint) },
     "openai/outputTemplate": ui.resourceUri,
     "openai/widgetAccessible": widgetAccessible,
     "openai/widgetCSP": {
@@ -32,6 +75,31 @@ export function defineCodexSurfaceMeta(options: CodexSurfaceOptions) {
       ...(frameDomains !== undefined && { frame_domains: frameDomains }),
     },
   };
+}
+
+const navigateMethod = "openai/notifications/navigate";
+
+export interface OpenAiNavigateNotification {
+  jsonrpc: "2.0";
+  method: typeof navigateMethod;
+  params: { url: string };
+}
+
+// Global entrypoint navigation carries an app-relative URL. Website links use a separate notification.
+function isAppRelativeUrl(value: unknown): value is string {
+  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//") &&
+    !/[#\\\s\u0000-\u001f\u007f]/.test(value);
+}
+
+export function buildOpenAiNavigateNotification(url: string): OpenAiNavigateNotification {
+  if (!isAppRelativeUrl(url)) throw new TypeError("Expected an app-relative URL without a fragment");
+  return { jsonrpc: "2.0", method: navigateMethod, params: { url } };
+}
+
+export function isOpenAiNavigateNotification(value: unknown): value is OpenAiNavigateNotification {
+  return record(value) && value.jsonrpc === "2.0" && value.method === navigateMethod &&
+    Reflect.ownKeys(value).every(key => key === "jsonrpc" || key === "method" || key === "params") &&
+    record(value.params) && isAppRelativeUrl(value.params.url);
 }
 
 export interface WebMcpTool<T> {

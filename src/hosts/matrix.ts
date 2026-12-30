@@ -27,6 +27,7 @@ export function normalizeHostId(name: string): HostId | undefined {
   const key = clientKey(name);
   if (/^(?:google)?antigravity(?:ide|cli)?$/.test(key)) return "antigravity";
   if (/^(?:openai)?codex(?:desktop|cli(?:rs)?|vscode)?$/.test(key)) return "codex";
+  if (/^(?:openai)?chatgpt(?:web|desktop)?$/.test(key)) return "codex";
   if (/^(?:anthropic)?claude(?:ai|code|desktop|cli)?$/.test(key)) return "claude";
   if (isCursorClient(name)) return "cursor";
   if (isOpenCodeClient(name)) return "opencode";
@@ -67,7 +68,7 @@ export function detectHost({ explicitHost, clientInfo, capabilities = {}, env }:
 /** The first entrypoint per host is its default. A "*" version applies across releases. */
 export const HOST_PROFILES: readonly Readonly<HostProfile>[] = Object.freeze([
   antigravityProfile("aux_pane"), antigravityProfile("global"), antigravityProfile("cli"),
-  codexProfile("thread"), codexProfile("global"), codexProfile("cli"),
+  codexProfile("thread"), codexProfile("global"), codexProfile("deepLink"), codexProfile("file"), codexProfile("cli"),
   claudeProfile("desktop"), claudeProfile("cli"),
   cursorProfile("ide"), cursorProfile("cli"),
   opencodeProfile("ide"), opencodeProfile("cli"),
@@ -80,7 +81,7 @@ function defaultEntrypoint(host: HostId, { explicitHost, clientInfo, env }: Host
     if (!name || normalizeHostId(name) !== host) continue;
     const key = clientKey(name);
     if (/(?:cli(?:rs)?|claudecode|cursoragent)$/.test(key)) return "cli";
-    if (/(?:ide|desktop|vscode)$/.test(key)) return primary;
+    if (/(?:ide|desktop|vscode|chatgpt(?:web)?)$/.test(key)) return primary;
   }
   if (env?.[host.toUpperCase() + "_CLI"] ||
       (host === "claude" && (env?.CLAUDECODE || env?.CLAUDE_CODE_ENTRYPOINT === "cli")) ||
@@ -95,7 +96,8 @@ export function resolveHostProfile(
   const { host } = detectHost(hints);
   const clientHost = normalizeHostId(hints.clientInfo?.name ?? "");
   const version = clientHost && clientHost !== host ? "unknown" : hints.clientInfo?.version?.trim() || "unknown";
-  const entrypoint = hints.entrypoint?.trim().toLowerCase() || defaultEntrypoint(host, hints);
+  const name = hints.entrypoint?.trim().toLowerCase() || defaultEntrypoint(host, hints);
+  const entrypoint = host === "codex" && name === "deeplink" ? "deepLink" : name;
   const rows = [...versionProfiles, ...HOST_PROFILES].filter(row => row.host === host && row.entrypoint === entrypoint);
   const row = rows.find(candidate => candidate.version === version) ?? rows.find(candidate => candidate.version === "*");
   const capabilities = hints.capabilities ?? {};

@@ -3,16 +3,22 @@ import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import schema from "../src/contracts/host.schema.json" with { type: "json" };
 import { APP_EXTENSION, APP_MIME_TYPE, ROUTING_PRECEDENCE, type HostProfile } from "../src/contracts/index.js";
 import {
-  HOST_PROFILES, antigravityProfile, claudeProfile, codexProfile, createOpenAiWindowBridge, createWebMcpBridge,
-  cursorProfile, defineAntigravitySurfaceMeta, defineClaudeSurfaceMeta, defineCodexSurfaceMeta,
-  defineCursorSurfaceMeta, defineOpenCodeSurfaceMeta, detectHost, isCursorClient, isOpenCodeClient,
-  normalizeHostId, opencodeProfile, resolveHostProfile, supportsClaudeChannel, type WebMcpTool,
+  HOST_PROFILES, antigravityProfile, buildOpenAiNavigateNotification, claudeProfile, codexProfile,
+  createOpenAiWindowBridge, createWebMcpBridge, cursorProfile, defineAntigravitySurfaceMeta, defineClaudeSurfaceMeta,
+  defineCodexSurfaceMeta, defineCursorSurfaceMeta, defineOpenCodeSurfaceMeta, detectHost, isCursorClient,
+  isOpenAiNavigateNotification, isOpenCodeClient, normalizeHostId, opencodeProfile, resolveHostProfile,
+  supportsClaudeChannel, type AntigravitySurfaceEntrypoint, type CodexSurfaceEntrypoint,
+  type OpenAiNavigateNotification, type WebMcpTool,
 } from "../src/hosts/index.js";
 import { supportsApps } from "../src/server/routing.js";
 import { hostFixtures } from "../src/testing/index.js";
 
 const apps = { extensions: { [APP_EXTENSION]: { mimeTypes: [APP_MIME_TYPE] } } };
 const resourceUri = "ui://example/view.html";
+
+function fromWire(value: unknown) {
+  return JSON.parse(JSON.stringify(value));
+}
 
 describe("host, version and entrypoint profiles", () => {
   it("validates the complete, unique built-in matrix and golden entrypoint features", () => {
@@ -22,7 +28,8 @@ describe("host, version and entrypoint profiles", () => {
     expect(validate({ ...matrix, profiles: [{ ...HOST_PROFILES[0], features: { embedded: 1 } }] })).toBe(false);
     expect(HOST_PROFILES.map(row => [row.host, row.version, row.entrypoint].join("/")).sort()).toEqual([
       "antigravity/*/aux_pane", "antigravity/*/cli", "antigravity/*/global",
-      "claude/*/cli", "claude/*/desktop", "codex/*/cli", "codex/*/global", "codex/*/thread",
+      "claude/*/cli", "claude/*/desktop", "codex/*/cli", "codex/*/deepLink", "codex/*/file",
+      "codex/*/global", "codex/*/thread",
       "cursor/*/cli", "cursor/*/ide", "opencode/*/cli", "opencode/*/ide", "universal/*/cli", "universal/*/embedded",
     ]);
     for (const { host, version, entrypoint, features } of hostFixtures.profiles) {
@@ -49,7 +56,7 @@ describe("host, version and entrypoint profiles", () => {
   });
 
   it("retains Codex widget support across surfaces while only threads preserve conversation", () => {
-    for (const entrypoint of ["thread", "global"] as const) {
+    for (const entrypoint of ["thread", "global", "deepLink", "file"] as const) {
       const row = codexProfile(entrypoint, "0.3");
       expectTypeOf(row.features).toEqualTypeOf<HostProfile["features"]>();
       expect(row).toMatchObject({
@@ -57,6 +64,16 @@ describe("host, version and entrypoint profiles", () => {
         features: { embedded: true, webMcp: true, openaiWidget: true, preservesConversation: entrypoint === "thread" },
       });
     }
+  });
+
+  it("preserves canonical deepLink spelling and version overrides for ChatGPT clients", () => {
+    const clientInfo = { name: "ChatGPT Desktop", version: "2" };
+    const row = codexProfile("deepLink", "2");
+    const override = { ...row, features: { ...row.features, webMcp: false } };
+    const hints = { clientInfo, entrypoint: " DEEPLINK ", capabilities: apps };
+    expect(resolveHostProfile(hints, [override])).toEqual(override);
+    expect(resolveHostProfile({ ...hints, capabilities: {} }).features.embedded).toBe(false);
+    expect(resolveHostProfile({ ...hints, entrypoint: "file" })).toEqual(codexProfile("file", "2"));
   });
 
   it("keeps desktop and IDE surfaces distinct from every CLI", () => {
@@ -95,6 +112,9 @@ describe("host signals and negotiated capabilities", () => {
   it.each([
     [" Google Antigravity ", "antigravity", "aux_pane"], ["antigravity-cli", "antigravity", "cli"],
     ["codex_cli_rs", "codex", "cli"], ["OpenAI Codex", "codex", "thread"],
+    ["chatgpt", "codex", "thread"], ["openai-chatgpt", "codex", "thread"],
+    ["chatgpt-web", "codex", "thread"], ["chatgpt-desktop", "codex", "thread"],
+    [" OpenAI.ChatGPT_Web ", "codex", "thread"], ["OpenAI ChatGPT Desktop", "codex", "thread"],
     ["Claude Desktop", "claude", "desktop"], ["claude-code", "claude", "cli"],
     ["Cursor IDE", "cursor", "ide"], ["cursor-agent", "cursor", "cli"],
     ["OpenCode.AI", "opencode", "ide"], ["open_code_cli", "opencode", "cli"],
@@ -102,6 +122,19 @@ describe("host signals and negotiated capabilities", () => {
     expect(normalizeHostId(name)).toBe(host);
     expect(resolveHostProfile({ clientInfo: { name }, capabilities: apps })).toMatchObject({ host, entrypoint });
     expect(resolveHostProfile({ explicitHost: name, capabilities: apps })).toMatchObject({ host, entrypoint });
+  });
+
+  it("bounds ChatGPT aliases and prioritizes the client over supplied CLI hints", () => {
+    for (const name of ["chat", "gpt", "my-chatgpt", "chatgpt-proxy", "not-openai-chatgpt-web", "chatgpt-cli"]) {
+      expect(normalizeHostId(name)).toBeUndefined();
+    }
+    const env = { CODEX_CLI: "1" };
+    for (const name of ["chatgpt", "chatgpt-web", "openai-chatgpt-desktop"]) {
+      expect(resolveHostProfile({ clientInfo: { name }, env, capabilities: apps }))
+        .toMatchObject({ host: "codex", entrypoint: "thread", features: { embedded: true } });
+    }
+    expect(detectHost({ env: { TERM_PROGRAM: "ChatGPT Web" } })).toEqual({ host: "codex", source: "host" });
+    expect(detectHost({ explicitHost: "cursor", clientInfo: { name: "chatgpt" } }).host).toBe("cursor");
   });
 
   it("uses bounded adapter identifiers and only the environment supplied by the caller", () => {
@@ -196,15 +229,46 @@ describe("portable surface metadata", () => {
       frameDomains: ["http://[::1]:1234"], baseUriDomains: ["https://example.org"],
     };
     const entrypoints = ["global", "aux_pane"] as const;
-    const descriptors = { label: "View", description: "Open the view", group: "Tools", hideFloatingComposer: true };
-    const meta = defineAntigravitySurfaceMeta({ resourceUri, entrypoints, csp, ...descriptors });
-    expectTypeOf(meta["com.google.antigravity/ui"].entrypoints).toEqualTypeOf<("aux_pane" | "global")[]>();
-    expect(meta).toEqual({ ui: { resourceUri, csp }, "com.google.antigravity/ui": { entrypoints, ...descriptors } });
-    expect(defineAntigravitySurfaceMeta({ resourceUri })).toEqual({
-      ui: { resourceUri }, "com.google.antigravity/ui": { entrypoints: ["aux_pane"], hideFloatingComposer: false },
+    const descriptors = { label: "View", description: "Open the view", group: "Tools" };
+    const meta = defineAntigravitySurfaceMeta({
+      resourceUri, entrypoints, csp, ...descriptors, hideFloatingComposer: true,
+    });
+    expectTypeOf(meta["com.google.antigravity/ui"].entrypoints).toEqualTypeOf<AntigravitySurfaceEntrypoint[]>();
+    expect(meta).toStrictEqual({
+      ui: { resourceUri, csp },
+      "com.google.antigravity/ui": {
+        entrypoints: [{ type: "global" }, { type: "aux_pane", hideFloatingComposer: true }], ...descriptors,
+      },
+    });
+    expect(defineAntigravitySurfaceMeta({ resourceUri })).toStrictEqual({
+      ui: { resourceUri }, "com.google.antigravity/ui": { entrypoints: [{ type: "aux_pane" }] },
     });
     csp.resourceDomains[0] = "*";
     expect(meta.ui.csp?.resourceDomains).toEqual(["https://static.example.org"]);
+  });
+
+  it("keeps Antigravity titles and composer settings local to each entrypoint and UI hints on the resource", () => {
+    const pane = { type: "aux_pane", title: "Inspect", hideFloatingComposer: false } as const;
+    const global = { type: "global", title: "Overview" } as const;
+    const meta = defineAntigravitySurfaceMeta({
+      resourceUri, entrypoints: [pane, global], hideFloatingComposer: true, scrollable: false, prefersBorder: true,
+    });
+    expect(meta).toStrictEqual({
+      ui: { resourceUri, scrollable: false, prefersBorder: true },
+      "com.google.antigravity/ui": { entrypoints: [pane, global] },
+    });
+    expect(meta["com.google.antigravity/ui"].entrypoints[0]).not.toBe(pane);
+    expect(defineAntigravitySurfaceMeta({
+      resourceUri, entrypoints: ["global", "global"], hideFloatingComposer: true, scrollable: true, prefersBorder: false,
+    })).toStrictEqual({
+      ui: { resourceUri, scrollable: true, prefersBorder: false },
+      "com.google.antigravity/ui": { entrypoints: [{ type: "global" }] },
+    });
+    expect(defineAntigravitySurfaceMeta({ resourceUri, entrypoints: [
+      { type: "aux_pane", title: "View", hideFloatingComposer: true }, "global",
+    ] })["com.google.antigravity/ui"].entrypoints).toStrictEqual([
+      { type: "aux_pane", title: "View", hideFloatingComposer: true }, { type: "global" },
+    ]);
   });
 
   it("emits matching SEP-1865 and OpenAI metadata with explicit resource-only blob support", () => {
@@ -215,15 +279,15 @@ describe("portable surface metadata", () => {
       resourceUri, entrypoints: ["thread", "global"], widgetAccessible: true, allowBlob: true,
       csp: { resourceDomains: [...resourceDomains, "blob:"], connectDomains, frameDomains },
     });
-    expectTypeOf(meta["openai/ui"].entrypoints).toEqualTypeOf<("thread" | "global")[]>();
+    expectTypeOf(meta["openai/ui"].entrypoints).toEqualTypeOf<CodexSurfaceEntrypoint[]>();
     expect(meta).toEqual({
       ui: { resourceUri, csp: { resourceDomains, connectDomains, frameDomains } },
-      "openai/ui": { entrypoints: ["thread", "global"] },
+      "openai/ui": { entrypoints: [{ type: "thread" }, { type: "global" }] },
       "openai/outputTemplate": resourceUri, "openai/widgetAccessible": true,
       "openai/widgetCSP": { resource_domains: resourceDomains, connect_domains: connectDomains, frame_domains: frameDomains },
     });
     expect(defineCodexSurfaceMeta({ resourceUri })).toEqual({
-      ui: { resourceUri }, "openai/ui": { entrypoints: ["thread"] }, "openai/outputTemplate": resourceUri,
+      ui: { resourceUri }, "openai/ui": { entrypoints: [{ type: "thread" }] }, "openai/outputTemplate": resourceUri,
       "openai/widgetAccessible": false, "openai/widgetCSP": { connect_domains: [], resource_domains: [] },
     });
     for (const key of ["resourceDomains", "connectDomains", "frameDomains", "baseUriDomains"]) {
@@ -233,6 +297,70 @@ describe("portable surface metadata", () => {
       if (key !== "resourceDomains") {
         expect(() => defineCodexSurfaceMeta({ resourceUri, allowBlob: true, csp })).toThrow(TypeError);
       }
+    }
+  });
+
+  it("snapshots typed OpenAI entrypoints, including website patterns and file extensions", () => {
+    const patterns = ["https://docs.example.org/doc/*", "http://*.example.com:8080/view/:id", "https://app.example.org:*"];
+    const extensions = [".stl", ".tar.gz"];
+    const meta = defineCodexSurfaceMeta({ resourceUri, entrypoints: [
+      { type: "thread" }, { type: "global" }, { type: "deepLink", patterns }, { type: "file", extensions },
+    ] });
+    patterns.length = extensions.length = 0;
+    expect(meta["openai/ui"]).toStrictEqual({ entrypoints: [
+      { type: "thread" }, { type: "global" },
+      { type: "deepLink", patterns: [
+        "https://docs.example.org/doc/*", "http://*.example.com:8080/view/:id", "https://app.example.org:*",
+      ] },
+      { type: "file", extensions: [".stl", ".tar.gz"] },
+    ] });
+  });
+
+  it("deduplicates shorthand and equivalent objects without dropping distinct options", () => {
+    const meta = defineCodexSurfaceMeta({ resourceUri, entrypoints: [
+      "thread", { type: "thread" }, { type: "global" }, "global", { type: "file", extensions: [".stl"] },
+      { type: "file", extensions: [".step"] }, { type: "file", extensions: [".stl"] },
+    ] });
+    expect(meta["openai/ui"].entrypoints).toStrictEqual([
+      { type: "thread" }, { type: "global" }, { type: "file", extensions: [".stl"] },
+      { type: "file", extensions: [".step"] },
+    ]);
+  });
+
+  it("rejects malformed UI hints and misplaced Antigravity options from untyped callers", () => {
+    for (const options of [
+      { scrollable: 0 }, { prefersBorder: "yes" }, { hideFloatingComposer: null }, { label: 4 },
+      { description: [] }, { group: false },
+      { entrypoints: [{ type: "aux_pane", title: 1 }] },
+      { entrypoints: [{ type: "aux_pane", hideFloatingComposer: "false" }] },
+      { entrypoints: [{ type: "global", hideFloatingComposer: false }] },
+    ]) {
+      expect(() => defineAntigravitySurfaceMeta({ resourceUri, ...fromWire(options) })).toThrow(TypeError);
+    }
+  });
+
+  it("rejects missing or mismatched OpenAI entrypoint options", () => {
+    for (const entry of [
+      "deepLink", "file", { type: "deepLink" }, { type: "file" }, { type: "thread", extensions: [".stl"] },
+      { type: "global", patterns: ["https://example.org/*"] }, { type: "file", extensions: [] },
+      { type: "deepLink", patterns: [] }, { type: "file", extensions: ".png" }, { type: "deepLink", patterns: 42 },
+    ]) {
+      expect(() => defineCodexSurfaceMeta({ resourceUri, entrypoints: [fromWire(entry)] })).toThrow(TypeError);
+    }
+    for (const extension of ["", ".", "..", "pdf", "image/*", ".tar, .gz", ".a/b", ".a\\b", ".bad name", null, 4]) {
+      expect(() => defineCodexSurfaceMeta({ resourceUri, entrypoints: [
+        { type: "file", extensions: [".stl", fromWire(extension)] },
+      ] })).toThrow(TypeError);
+    }
+    for (const pattern of [
+      "", "file:///tmp/foo", "https://localhost/*", "https://intranet/*", "https://127.0.0.1/*", "http://[::1]/*",
+      "https://*/*", "https://a.*.example.org/*", "https://foo*.example.org", "https://*.com/*",
+      "https://bad..org/*", "https://user@example.org/*", "https://example.org:99999/*", "https://@example.org/",
+      "https://example.org\\path", "https://example.org:", "https://%2a.example.org/*", "http://127.1", null, 1,
+    ]) {
+      expect(() => defineCodexSurfaceMeta({ resourceUri, entrypoints: [
+        { type: "deepLink", patterns: [fromWire(pattern)] },
+      ] })).toThrow(TypeError);
     }
   });
 
@@ -251,10 +379,41 @@ describe("portable surface metadata", () => {
     for (const define of [defineAntigravitySurfaceMeta, defineCodexSurfaceMeta]) {
       expect(() => define({ resourceUri, entrypoints: [] })).toThrow(RangeError);
       expect(() => define({ resourceUri, entrypoints: JSON.parse('["cli"]') })).toThrow(RangeError);
+      expect(() => define({ resourceUri, entrypoints: JSON.parse('[{"type":"cli"}]') })).toThrow(RangeError);
+      for (const entrypoints of [null, "global", [null], [[]], [{}], [{ type: false }]]) {
+        expect(() => define({ resourceUri, entrypoints: fromWire(entrypoints) })).toThrow();
+      }
       for (const csp of [null, { connectDomains: "https://example.org" }, { resourceDomains: [true] }, { typo: ["*"] }]) {
-        expect(() => define({ resourceUri, csp: JSON.parse(JSON.stringify(csp)) })).toThrow(TypeError);
+        expect(() => define({ resourceUri, csp: fromWire(csp) })).toThrow(TypeError);
       }
     }
+  });
+});
+
+describe("OpenAI navigation notifications", () => {
+  it.each(["/", "/parts/42?tab=info&ref=a%23b", "/docs/%E6%96%87?next=https://example.org"])(
+    "round-trips the app-relative URL %s without rewriting it", url => {
+      const message = buildOpenAiNavigateNotification(url);
+      expectTypeOf(message).toEqualTypeOf<OpenAiNavigateNotification>();
+      expect(message).toStrictEqual({ jsonrpc: "2.0", method: "openai/notifications/navigate", params: { url } });
+      const wire: unknown = fromWire(message);
+      expect(isOpenAiNavigateNotification(wire)).toBe(true);
+      if (isOpenAiNavigateNotification(wire)) expectTypeOf(wire.params.url).toEqualTypeOf<string>();
+    },
+  );
+
+  it("rejects non-app URLs, fragments and invalid notification envelopes", () => {
+    const message = buildOpenAiNavigateNotification("/");
+    for (const url of ["", "relative", "https://example.org", "//example.org", "/\\example.org", "/a#b", "/#", "/a\nb",
+      null, 4, ["/"]]) {
+      expect(() => buildOpenAiNavigateNotification(fromWire(url))).toThrow(TypeError);
+      expect(isOpenAiNavigateNotification({ ...message, params: { url } })).toBe(false);
+    }
+    for (const value of [
+      null, [], {}, { ...message, id: null }, { ...message, id: 0 }, { ...message, jsonrpc: "1.0" },
+      { ...message, method: "openai/notifications/deepLink" }, { ...message, params: { path: "/" } },
+      { ...message, params: [] }, { ...message, params: null }, { ...message, result: {} }, { ...message, error: {} },
+    ]) expect(isOpenAiNavigateNotification(value)).toBe(false);
   });
 });
 
