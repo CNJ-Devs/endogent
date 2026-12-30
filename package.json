@@ -3,6 +3,26 @@
   "version": "0.1.0",
   "description": "Headless MCP contracts and server primitives for host-embedded applications",
   "license": "MIT",
+  "author": "CNJ-Devs",
+  "keywords": [
+    "mcp",
+    "mcp-apps",
+    "sep-1865",
+    "model-context-protocol",
+    "ai-agents",
+    "endogent"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CNJ-Devs/endogent.git"
+  },
+  "homepage": "https://github.com/CNJ-Devs/endogent#readme",
+  "bugs": {
+    "url": "https://github.com/CNJ-Devs/endogent/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "sideEffects": false,
   "engines": { "node": ">=22.13" },
