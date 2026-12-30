@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  compileAllPluginBundles, compilePluginBundle, diagnosePluginBundle, verifyPluginLink,
-  type CompiledPluginBundle, type PluginLinkExpectation, type PluginTarget, type PortablePluginManifest,
+  compileAllPluginBundles, compilePluginBundle, diagnosePluginBundle, formatStandaloneMcpConfig, verifyPluginLink,
+  type CompiledPluginBundle, type PluginLinkExpectation, type PluginTarget, type PortableMcpServer,
+  type PortablePluginManifest,
 } from "../src/plugins/index.js";
 import { snapshotAppHtml } from "../src/surface/index.js";
 
@@ -132,6 +133,76 @@ describe("portable plugin compiler", () => {
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe("standalone MCP configuration", () => {
+  it.each(["antigravity", "claude", "cursor", "generic", "opencode"] as const)(
+    "uses the %s bundle server mapping without plugin metadata", target => {
+      const host = target === "generic" ? "claude" : target;
+      for (const server of [stdio, remote, { command: "node" }, { url: remote.url }]) {
+        const mcpServers = { "my.tools": server };
+        const bundle = compilePluginBundle({ ...common, mcpServers }, host);
+        const file = bundle.files[paths[host]]!;
+        const content = host === "opencode" ? JSON.stringify({ mcp: JSON.parse(file).mcp }, null, 2) + "\n" : file;
+        expect(formatStandaloneMcpConfig("my.tools", server, target)).toEqual({ target, format: "json", content });
+      }
+    },
+  );
+
+  it("quotes dotted server names and escapes Codex commands, arguments, environment keys and values", () => {
+    const server = {
+      type: "stdio", command: "C:\\Program Files\\node.exe", args: ['say "hello"', "a\\b", "", "🌍"],
+      env: { MODE: "test", "a.b": "one\ntwo\r\t", 'a "key"': 'a\\b"c', "a b": "\u0001\b\f\u007f" },
+    } as const;
+    expect(formatStandaloneMcpConfig("my.tools", server, "codex")).toEqual({
+      target: "codex", format: "toml",
+      content: [
+        '[mcp_servers."my.tools"]',
+        'command = "C:\\\\Program Files\\\\node.exe"',
+        'args = ["say \\"hello\\"", "a\\\\b", "", "🌍"]',
+        "",
+        '[mcp_servers."my.tools".env]',
+        'MODE = "test"',
+        '"a \\"key\\"" = "a\\\\b\\"c"',
+        '"a b" = "\\u0001\\b\\f\\u007f"',
+        '"a.b" = "one\\ntwo\\r\\t"',
+        "",
+      ].join("\n"),
+    });
+  });
+
+  it("preserves optional Codex fields and emits only the URL for remote transports", () => {
+    const header = "[mcp_servers.my-tools_1]\n";
+    const format = (server: PortableMcpServer) => formatStandaloneMcpConfig("my-tools_1", server, "codex");
+    expect(format({ command: "node" }).content).toBe(header + 'command = "node"\n');
+    expect(format({ command: "node", args: [], env: {} }).content)
+      .toBe(header + 'command = "node"\nargs = []\n\n[mcp_servers.my-tools_1.env]\n');
+    expect(format(remote)).toEqual({
+      target: "codex", format: "toml", content: header + 'url = "https://example.org/mcp"\n',
+    });
+    expect(() => format({ command: "node", args: ["\ud800"] })).toThrow(TypeError);
+  });
+
+  it("applies the same input boundaries before rendering any target without invoking getters", () => {
+    const getter = vi.fn(() => "node");
+    const invalid = [
+      { command: "" }, { command: "../node" }, { command: "bad\ncommand" }, { command: "node", args: [1] },
+      { command: "node", args: ["--file=../app"] }, { command: "node", env: { "a=b": "value" } },
+      { command: "node", env: { KEY: "a\0b" } }, { command: "node", url: remote.url },
+      { url: "file:///app" }, { url: "https:///app" }, { type: "stdio", url: remote.url },
+      Object.defineProperty({}, "command", { enumerable: true, get: getter }),
+    ];
+    for (const target of [...targets, "generic"] as const) {
+      for (const name of ["", "__proto__", "constructor", "a..b", "../app", "x]\n[other", "bad key"]) {
+        expect(() => formatStandaloneMcpConfig(name, stdio, target)).toThrow(TypeError);
+      }
+      for (const server of invalid) {
+        expect(() => formatStandaloneMcpConfig("app", server as PortableMcpServer, target)).toThrow(TypeError);
+      }
+    }
+    expect(getter).not.toHaveBeenCalled();
+    expect(() => formatStandaloneMcpConfig("app", stdio, "unknown" as PluginTarget)).toThrow(TypeError);
   });
 });
 

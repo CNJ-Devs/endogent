@@ -1,5 +1,11 @@
 export type PluginTarget = "antigravity" | "codex" | "claude" | "cursor" | "opencode";
 
+export interface StandaloneMcpConfig {
+  readonly target: PluginTarget | "generic";
+  readonly format: "json" | "toml";
+  readonly content: string;
+}
+
 export type PortableMcpServer = {
   readonly type?: "stdio";
   readonly command: string;

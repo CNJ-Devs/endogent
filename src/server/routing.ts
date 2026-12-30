@@ -11,8 +11,8 @@ export function supportsApps(capabilities: Metadata): boolean {
     const setting = source[APP_EXTENSION];
     if (setting === true) return true;
     if (!isRecord(setting)) return false;
-    if (!Object.hasOwn(setting, "mimeTypes")) return true;
-    return Array.isArray(setting.mimeTypes) && setting.mimeTypes.includes(APP_MIME_TYPE);
+    const mimeTypes = Object.hasOwn(setting, "mimeTypes") ? setting.mimeTypes : undefined;
+    return mimeTypes === undefined || (Array.isArray(mimeTypes) && mimeTypes.includes(APP_MIME_TYPE));
   }
   return false;
 }
