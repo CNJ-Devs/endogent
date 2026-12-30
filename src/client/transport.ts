@@ -8,13 +8,13 @@ export interface PostMessageOptions {
   transport: "postMessage";
   appInfo: Implementation;
   appCapabilities?: Metadata;
-  /** The view window receives replies from the specific host window and origin. */
   view: {
     addEventListener(type: "message", listener: MessageListener): void;
     removeEventListener(type: "message", listener: MessageListener): void;
   };
   host: { postMessage(message: unknown, targetOrigin: string): void };
-  targetOrigin: string;
+  /** Omit or use "*" to learn the host window's origin from its initialization reply. */
+  targetOrigin?: string;
   timeoutMs?: number;
 }
 
@@ -83,31 +83,48 @@ export class DispatchError extends Error {}
 
 let nextId = 0;
 
+function isConcreteOrigin(origin: string) {
+  try {
+    return new URL(origin).origin === origin;
+  } catch {
+    return false;
+  }
+}
+
 export function postMessageTransport(
-  { view, host, targetOrigin, timeoutMs = 30_000 }: PostMessageOptions,
+  { view, host, targetOrigin = "*", timeoutMs = 30_000 }: PostMessageOptions,
   receive: (method: string, params: Metadata) => void,
 ) {
-  if (new URL(targetOrigin).origin !== targetOrigin) throw new TypeError("Expected a host origin");
+  if (targetOrigin !== "*" && !isConcreteOrigin(targetOrigin)) throw new TypeError("Expected a host origin");
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
     throw new RangeError("Invalid request timeout");
   }
   let closed = false;
-  const pending = new Map<number, (response: Metadata | Error) => void>();
+  const pending = new Map<number, { method: string; finish(response: Metadata | Error): void }>();
   const listen: MessageListener = ({ origin, source, data }) => {
-    if (source !== host || origin !== targetOrigin || !record(data) || data.jsonrpc !== "2.0") return;
+    if (source !== host || (targetOrigin !== "*" && origin !== targetOrigin)) return;
+    if (!record(data) || data.jsonrpc !== "2.0") return;
     if ("method" in data) {
-      if (!("id" in data) && typeof data.method === "string" && record(data.params)) {
+      if (targetOrigin !== "*" && !("id" in data) && typeof data.method === "string" && record(data.params)) {
         receive(data.method, data.params);
       }
-    } else if (typeof data.id === "number" && ("result" in data) !== ("error" in data)) {
-      pending.get(data.id)?.(data);
+      return;
     }
+    if (typeof data.id !== "number" || ("result" in data) === ("error" in data)) return;
+    const request = pending.get(data.id);
+    if (!request) return;
+    if (targetOrigin === "*") {
+      if (request.method !== "ui/initialize" || (origin !== "null" && !isConcreteOrigin(origin))) return;
+      targetOrigin = origin;
+    }
+    request.finish(data);
   };
   view.addEventListener("message", listen);
 
   function post(message: Metadata) {
     if (closed) throw new Error("Client closed");
-    host.postMessage({ jsonrpc: "2.0", ...message }, targetOrigin);
+    // Opaque origins can be matched on receipt but cannot be used as postMessage targets.
+    host.postMessage({ jsonrpc: "2.0", ...message }, targetOrigin === "null" ? "*" : targetOrigin);
   }
 
   return {
@@ -126,7 +143,7 @@ export function postMessageTransport(
           }
           reject(new TypeError("Invalid JSON-RPC response"));
         }
-        pending.set(id, finish);
+        pending.set(id, { method, finish });
         try {
           post({ id, method, params });
         } catch (error) {
@@ -140,7 +157,7 @@ export function postMessageTransport(
     close() {
       closed = true;
       view.removeEventListener("message", listen);
-      for (const finish of pending.values()) finish(new Error("Client closed"));
+      for (const { finish } of pending.values()) finish(new Error("Client closed"));
     },
   };
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "../contracts/index.js";
 import { isVersion, type CallToolOptions } from "../contracts/version.js";
+import { normalizeSize, type ViewSize } from "./lifecycle.js";
 import {
   checkVersionConflict, DispatchError, loopbackTransport, postMessageTransport, record, RpcError,
   type LoopbackClientOptions, type PostMessageOptions,
@@ -23,17 +24,19 @@ function blocks(content: Content) {
 export function createEndogentClient(options: EndogentClientOptions) {
   const listeners = new Map<string, Set<Listener>>();
   const keys = new Set<string>();
+  let hostCapabilities: Metadata | undefined;
   let context: Metadata | undefined;
   let initialized: Promise<Metadata> | undefined;
   let closed = false;
 
   function receive(method: string, params: Metadata) {
     if (!context || closed) return;
-    if (method === "ui/notifications/host-context-changed") {
-      context = { ...context, ...params };
+    const contextChanged = method === "ui/notifications/host-context-changed";
+    if (contextChanged) {
+      context = { ...context, ...structuredClone(params) };
       params = context;
     }
-    listeners.get(method)?.forEach(listener => listener(params));
+    listeners.get(method)?.forEach(listener => listener(contextChanged ? structuredClone(params) : params));
   }
 
   const rpc = options.transport === "postMessage" ? postMessageTransport(options, receive) : undefined;
@@ -45,7 +48,7 @@ export function createEndogentClient(options: EndogentClientOptions) {
     const group = listeners.get(method) ?? new Set<Listener>();
     listeners.set(method, group);
     group.add(listener);
-    if (event === "host-context-changed" && context) listener(context);
+    if (event === "host-context-changed" && context) listener(structuredClone(context));
     return () => { group.delete(listener); };
   }
 
@@ -57,26 +60,41 @@ export function createEndogentClient(options: EndogentClientOptions) {
     if (result.protocolVersion !== UI_VERSION || !record(result.hostCapabilities) || !record(result.hostContext)) {
       throw new TypeError("Invalid MCP Apps initialization");
     }
-    context = result.hostContext;
-    rpc.notify("ui/notifications/initialized", {});
-    receive("ui/notifications/host-context-changed", {});
-    return result.hostCapabilities;
+    const negotiated = structuredClone(result.hostCapabilities);
+    context = structuredClone(result.hostContext);
+    try {
+      rpc.notify("ui/notifications/initialized", {});
+      receive("ui/notifications/host-context-changed", {});
+      hostCapabilities = negotiated;
+      return hostCapabilities;
+    } catch (error) {
+      context = undefined;
+      throw error;
+    }
   }
 
-  /** Subscribe before initialization to receive the initial tool notifications. Calls initialize lazily. */
-  async function initialize() {
+  async function ensureInitialized() {
     if (closed) throw new Error("Client closed");
     return initialized ??= connect();
   }
 
   async function hostRequest(method: string, params: Metadata) {
-    await initialize();
+    await ensureInitialized();
     if (!rpc) throw new RpcError(-32601, `${method} is unavailable over loopback`);
     return rpc.request(method, params);
   }
 
   return {
-    initialize,
+    /** Subscribe before initialization to receive the initial tool notifications. Calls initialize lazily. */
+    async initialize() {
+      return structuredClone(await ensureInitialized());
+    },
+    getHostCapabilities(): Metadata | undefined {
+      return structuredClone(hostCapabilities);
+    },
+    getHostContext(): Metadata | undefined {
+      return hostCapabilities && structuredClone(context);
+    },
     async callTool(name: string, args: Metadata = {}, { expectedVersion }: CallToolOptions = {}) {
       const params = { name, arguments: args };
       if (closed) throw new Error("Client closed");
@@ -97,7 +115,7 @@ export function createEndogentClient(options: EndogentClientOptions) {
       if (closed) return { status: "failed", error: new Error("Client closed") };
       if (!idempotencyKey.trim()) return { status: "failed", error: new TypeError("Missing idempotency key") };
       try {
-        const capabilities = await initialize();
+        const capabilities = await ensureInitialized();
         if (!rpc || !record(capabilities.message)) return { status: "unsupported" };
         if (keys.has(idempotencyKey)) return { status: "duplicate" };
         keys.add(idempotencyKey);
@@ -128,10 +146,11 @@ export function createEndogentClient(options: EndogentClientOptions) {
     requestDisplayMode(mode: DisplayMode) {
       return hostRequest("ui/request-display-mode", { mode });
     },
-    async notifySizeChanged(height: number) {
-      if (!Number.isFinite(height) || height < 0) throw new RangeError("Invalid height");
-      await initialize();
-      rpc?.notify("ui/notifications/size-changed", { height });
+    async notifySizeChanged(size: number | ViewSize) {
+      const dimensions = normalizeSize(size);
+      if (!dimensions) throw new RangeError(typeof size === "number" ? "Invalid height" : "Invalid size");
+      await ensureInitialized();
+      rpc?.notify("ui/notifications/size-changed", dimensions);
     },
     onHostContext: (listener: Listener) => subscribe("host-context-changed", listener),
     onToolInput: (listener: Listener) => subscribe("tool-input", listener),

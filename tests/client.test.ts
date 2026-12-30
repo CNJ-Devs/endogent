@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   applyHostCssVariables, createEndogentClient, observeAutoResize, onSurfaceVisible,
-  VersionConflictError, type PostMessageOptions,
+  VersionConflictError, type PostMessageOptions, type ViewSize,
 } from "../src/client/index.js";
 import type { Metadata } from "../src/contracts/index.js";
 
@@ -11,6 +11,20 @@ const handshake = {
   protocolVersion: "2026-01-26", hostInfo: appInfo, hostCapabilities: { message: { text: {} } },
   hostContext: { theme: "dark", locale: "es" },
 };
+
+function embedded(options: Pick<PostMessageOptions, "targetOrigin">) {
+  let listener: Parameters<PostMessageOptions["view"]["addEventListener"]>[1] | undefined;
+  const view: PostMessageOptions["view"] = {
+    addEventListener(_, cb) { listener = cb; },
+    removeEventListener() { listener = undefined; },
+  };
+  const host = { postMessage: vi.fn() };
+  const client = createEndogentClient({ transport: "postMessage", appInfo, view, host, ...options });
+  function emit(data: Metadata, origin: string, source: unknown = host) {
+    listener?.({ data: { jsonrpc: "2.0", ...data }, origin, source });
+  }
+  return { client, emit, posts: host.postMessage.mock.calls };
+}
 
 function session(init: Metadata = handshake) {
   let listener: Parameters<PostMessageOptions["view"]["addEventListener"]>[1] | undefined;
@@ -44,6 +58,120 @@ function session(init: Metadata = handshake) {
 afterEach(() => vi.useRealTimers());
 
 describe("MCP Apps channel", () => {
+  it.each([
+    [{}, targetOrigin], [{ targetOrigin: "*" }, targetOrigin],
+    [{}, "null"], [{ targetOrigin: "*" }, "null"],
+  ] as const)("pins only the host's initialization reply for %j from %s", async (options, origin) => {
+    const { client, emit, posts } = embedded(options);
+    const initialized = client.initialize();
+    expect(posts[0]).toEqual([expect.objectContaining({ method: "ui/initialize" }), "*"]);
+    const id = posts[0]![0].id;
+    const other = origin === "null" ? targetOrigin : "null";
+    const early = { id, result: { ...handshake, hostContext: { early: true } } };
+    emit(early, other, {});
+    emit({ ...early, id: id + 1 }, other);
+    emit({ ...early, jsonrpc: "1.0" }, other);
+    emit({ ...early, error: {} }, other);
+    emit({ method: "ui/notifications/host-context-changed", params: {} }, other);
+    for (const invalid of ["*", "", "invalid", targetOrigin + "/path", "about:blank"]) emit(early, invalid);
+    emit({ id, result: handshake }, origin);
+    await initialized;
+    expect(client.getHostContext()).toEqual(handshake.hostContext);
+    const target = origin === "null" ? "*" : origin;
+    expect(posts[1]).toEqual([{ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} }, target]);
+
+    const input = vi.fn();
+    client.onToolInput(input);
+    const notification = { method: "ui/notifications/tool-input", params: { name: "test" } };
+    emit(notification, other);
+    emit(notification, "https://wrong.example");
+    emit(notification, origin, {});
+    emit(notification, origin);
+    expect(input).toHaveBeenCalledExactlyOnceWith(notification.params);
+    const pending = client.callTool("demo");
+    await vi.waitFor(() => expect(posts).toHaveLength(3));
+    expect(posts[2]![1]).toBe(target);
+    const reply = { id: posts[2]![0].id, result: { ignored: true } };
+    emit(reply, other);
+    emit(reply, origin, {});
+    emit({ ...reply, result: { ok: true } }, origin);
+    await expect(pending).resolves.toEqual({ ok: true });
+    client.close();
+  });
+
+  it("validates explicit origins and pins both sides before initialization", async () => {
+    for (const invalid of ["null", "", "invalid", "file:///tmp", targetOrigin + "/", targetOrigin + "/path"]) {
+      expect(() => embedded({ targetOrigin: invalid })).toThrow(TypeError);
+    }
+    const { client, emit, posts } = embedded({ targetOrigin });
+    const initialized = client.initialize();
+    expect(posts[0]![1]).toBe(targetOrigin);
+    const id = posts[0]![0].id;
+    const wrong = { id, result: { ...handshake, hostCapabilities: {} } };
+    emit(wrong, "null");
+    emit(wrong, "https://wrong.example");
+    emit(wrong, targetOrigin, {});
+    emit({ id, result: handshake }, targetOrigin);
+    await expect(initialized).resolves.toEqual(handshake.hostCapabilities);
+    expect(posts[1]![1]).toBe(targetOrigin);
+    client.close();
+  });
+
+  it("isolates negotiated capabilities and merged context across reads and subscriptions", async () => {
+    const { client, emit } = session(structuredClone(handshake));
+    expect(client.getHostCapabilities()).toBeUndefined();
+    expect(client.getHostContext()).toBeUndefined();
+    const initialized = client.initialize();
+    expect(client.getHostCapabilities()).toBeUndefined();
+    expect(client.getHostContext()).toBeUndefined();
+    const capabilities = await initialized;
+    const snapshot = client.getHostCapabilities()!;
+    expect(snapshot).toEqual({ message: { text: {} } });
+    Object.assign(snapshot.message as object, { text: false });
+    Object.assign(capabilities.message as object, { text: false });
+    expect(client.getHostCapabilities()).toEqual({ message: { text: {} } });
+    const initial = client.getHostContext()!;
+    expect(initial).toEqual({ theme: "dark", locale: "es" });
+    Object.assign(initial, { theme: "changed" });
+    client.onHostContext(context => Object.assign(context, { theme: "changed" }));
+    emit({ jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: { styles: { color: "blue" } } });
+    const updated = client.getHostContext()!;
+    Object.assign(updated.styles as object, { color: "red" });
+    client.onHostContext(context => Object.assign(context.styles as object, { color: "orange" }));
+    expect(client.getHostContext()).toEqual({ theme: "dark", locale: "es", styles: { color: "blue" } });
+    client.close();
+  });
+
+  it("keeps host state unavailable if the initialized notification fails", async () => {
+    const { client, host } = session();
+    const initialized = client.initialize();
+    vi.spyOn(host, "postMessage").mockImplementationOnce(() => { throw new Error("closed view"); });
+    await expect(initialized).rejects.toThrow("closed view");
+    expect(client.getHostCapabilities()).toBeUndefined();
+    expect(client.getHostContext()).toBeUndefined();
+    const listener = vi.fn();
+    client.onHostContext(listener);
+    expect(listener).not.toHaveBeenCalled();
+    client.close();
+  });
+
+  it("sends only defined size axes and rejects invalid sizes before initialization", async () => {
+    const { client, sent } = session();
+    for (const invalid of [{}, -1, Infinity, { width: NaN }, { height: -1 }, { width: 1, height: Infinity }]) {
+      await expect(client.notifySizeChanged(invalid)).rejects.toThrow(RangeError);
+    }
+    expect(sent).toEqual([]);
+    const extra: ViewSize = { width: 0 };
+    Object.assign(extra, { height: undefined, extra: true });
+    await client.notifySizeChanged(extra);
+    await client.notifySizeChanged({ height: 0 });
+    await client.notifySizeChanged({ width: 300.5, height: 120 });
+    expect(sent.slice(2)).toStrictEqual([{ width: 0 }, { height: 0 }, { width: 300.5, height: 120 }].map(
+      params => ({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params }),
+    ));
+    client.close();
+  });
+
   it("carries versions outside tool arguments and restores structured conflicts", async () => {
     const { client, sent, reply } = session();
     await client.initialize();
@@ -215,6 +343,48 @@ describe("MCP Apps channel", () => {
 });
 
 describe("headless lifecycle", () => {
+  it("compares both axes within epsilon and notices axes being added or removed", () => {
+    vi.useFakeTimers();
+    let size: ViewSize = {};
+    const reported: ViewSize[] = [];
+    let signal!: () => void;
+    const stop = observeAutoResize(() => size, value => reported.push(value), {
+      subscribe(cb) { signal = cb; return () => {}; }, delayMs: 10,
+    });
+    for (size of [
+      {}, { width: NaN }, { width: 10, height: -1 }, { width: 10 }, { width: 11 },
+      { width: 10, height: 0 }, { width: 11, height: 1 }, { width: 12, height: 0 },
+      { width: 12, height: 2 }, { height: 2 },
+    ]) {
+      signal();
+      vi.advanceTimersByTime(10);
+    }
+    expect(reported).toEqual([
+      { width: 10 }, { width: 10, height: 0 }, { width: 12, height: 0 }, { width: 12, height: 2 }, { height: 2 },
+    ]);
+    stop();
+  });
+
+  it.each(["width", "height", "both"])("bounds A-B-A feedback on a reused size (%s)", axis => {
+    vi.useFakeTimers();
+    const a = { width: 200, height: 100 };
+    const b = { width: axis === "height" ? 200 : 300, height: axis === "width" ? 100 : 150 };
+    const size = { ...a };
+    let signal!: () => void;
+    const reported: ViewSize[] = [];
+    const stop = observeAutoResize(() => size, (value: ViewSize) => {
+      reported.push({ ...value });
+      Object.assign(size, reported.length % 2 ? b : a);
+      signal();
+    }, { subscribe(cb) { signal = cb; return () => {}; } });
+    vi.advanceTimersByTime(100);
+    expect(reported).toEqual([a, b]);
+    vi.advanceTimersByTime(1_000);
+    expect(reported).toEqual([a, b, a]);
+    expect(vi.getTimerCount()).toBe(0);
+    stop();
+  });
+
   it("only applies custom properties with string values", () => {
     const style = { setProperty: vi.fn() };
     applyHostCssVariables(style, { color: "red", "--accent": "blue", "--": "x", "--a;b": "x", "--count": 1 });

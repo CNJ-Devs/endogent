@@ -37,10 +37,30 @@ export interface AutoResizeOptions {
   delayMs?: number;
 }
 
+export type ViewSize = { width?: number; height?: number };
+
+export function normalizeSize(size: number | ViewSize): ViewSize | undefined {
+  const { width, height } = typeof size === "number" ? { height: size } : size ?? {};
+  if (width === undefined && height === undefined) return;
+  if (width !== undefined && (!Number.isFinite(width) || width < 0)) return;
+  if (height !== undefined && (!Number.isFinite(height) || height < 0)) return;
+  return { ...(width !== undefined && { width }), ...(height !== undefined && { height }) };
+}
+
 /** Coalesce bursts and allow one settling measurement for rapid A-B-A layout feedback. */
 export function observeAutoResize(
   measure: () => number,
   notify: (height: number) => void,
+  options: AutoResizeOptions,
+): () => void;
+export function observeAutoResize(
+  measure: () => ViewSize,
+  notify: (size: ViewSize) => void,
+  options: AutoResizeOptions,
+): () => void;
+export function observeAutoResize<T extends number | ViewSize>(
+  measure: () => T,
+  notify: (value: T) => void,
   { subscribe, epsilon = 1, delayMs = 16 }: AutoResizeOptions,
 ) {
   if (!Number.isFinite(epsilon) || epsilon < 0 || !Number.isFinite(delayMs) || delayMs < 0) {
@@ -48,24 +68,31 @@ export function observeAutoResize(
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
-  let previous = NaN;
-  let last = NaN;
+  let previous: ViewSize | undefined;
+  let last: ViewSize | undefined;
   let changedAt = 0;
   let lastWasSettling = false;
+  function near(a: number | undefined, b: number | undefined) {
+    return a === b || (a !== undefined && b !== undefined && Math.abs(a - b) <= epsilon);
+  }
+  function matches(size: ViewSize, other: ViewSize | undefined) {
+    return other && near(size.width, other.width) && near(size.height, other.height);
+  }
   function report(settling: boolean) {
     timer = undefined;
-    const height = measure();
-    if (!Number.isFinite(height) || height < 0 || Math.abs(height - last) <= epsilon) return;
+    const value = measure();
+    const size = normalizeSize(value);
+    if (!size || matches(size, last)) return;
     const now = Date.now();
-    if (!settling && now - changedAt < 250 + delayMs && Math.abs(height - previous) <= epsilon) {
+    if (!settling && now - changedAt < 250 + delayMs && matches(size, previous)) {
       if (!lastWasSettling) timer = setTimeout(() => report(true), 250);
       return;
     }
     previous = last;
-    last = height;
+    last = size;
     lastWasSettling = settling;
     changedAt = now;
-    notify(height);
+    notify(value);
   }
   function schedule() {
     if (stopped || timer !== undefined) return;
