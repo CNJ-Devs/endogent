@@ -28,6 +28,27 @@ Presentation UI, domain state persistence, network tunneling, and external agent
 | `endogent/plugins` | `compilePluginBundle`, `compileAllPluginBundles`, `formatStandaloneMcpConfig`, `diagnosePluginBundle` |
 | `endogent/testing` | Golden conformance fixtures (`endogent/testing/*.json`) |
 
+## Python
+
+From the repository root, run `npm ci && npm run build`, then `python3 -m pip install ./python`. The wheel includes the shared schemas, fixtures, and browser client. The installed runtime requires only the Python standard library.
+
+```python
+from endogent.bridge import embed_browser_bridge
+from endogent.surface import define_app_surface, snapshot_app_html
+
+script = embed_browser_bridge("""
+const client = Endogent.createEndogentClient({
+  transport: "postMessage", view: window, host: window.parent,
+  appInfo: { name: "example", version: "1" },
+});
+await client.initialize();
+""")
+snapshot = snapshot_app_html({"build": "1", "script": script})
+surface = define_app_surface({"name": "Example", "uri": "ui://example/view", "snapshot": snapshot})
+```
+
+Run `python3 -m unittest discover -s python/tests -v` after `npm ci` to compare Python outputs with the built TypeScript exports.
+
 ## Development
 
 Requires Node.js `>= 20.19`.
