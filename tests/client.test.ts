@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   applyHostCssVariables, createEndogentClient, observeAutoResize, onSurfaceVisible,
-  VersionConflictError, type PostMessageOptions, type ViewSize,
+  RpcError, VersionConflictError, type HostRequestHandler, type PostMessageOptions, type ViewSize,
 } from "../src/client/index.js";
 import type { Metadata } from "../src/contracts/index.js";
 
@@ -56,6 +56,134 @@ function session(init: Metadata = handshake) {
 }
 
 afterEach(() => vi.useRealTimers());
+
+describe("host requests", () => {
+  it("answers a pinned host before initialization and echoes string and safe integer ids", () => {
+    const { client, emit, posts } = embedded({ targetOrigin });
+    emit({ method: "ping", id: 0 }, targetOrigin);
+    emit({ method: "ping", id: "", params: {} }, targetOrigin);
+    emit({ method: "toString", id: Number.MIN_SAFE_INTEGER }, targetOrigin);
+    expect(posts).toStrictEqual([
+      [{ jsonrpc: "2.0", id: 0, result: {} }, targetOrigin],
+      [{ jsonrpc: "2.0", id: "", result: {} }, targetOrigin],
+      [{ jsonrpc: "2.0", id: Number.MIN_SAFE_INTEGER, error: { code: -32601, message: "Method not found" } }, targetOrigin],
+    ]);
+    client.close();
+  });
+
+  it.each([targetOrigin, "null"])("only handles requests after locking the host at %s", async origin => {
+    const { client, emit, posts } = embedded({ targetOrigin: "*" });
+    const handler = vi.fn(() => ({ ok: true }));
+    client.onHostRequest("check", handler);
+    const initialized = client.initialize();
+    const id = posts[0]![0].id;
+    const ping = { id, method: "ping" };
+    const check = { id: "host", method: "check" };
+    const other = origin === "null" ? targetOrigin : "null";
+    emit(ping, other);
+    emit(check, origin);
+    expect(posts).toHaveLength(1);
+    emit({ id, result: handshake }, origin);
+    await initialized;
+    for (const request of [ping, check]) {
+      emit(request, other);
+      emit(request, origin, {});
+    }
+    expect(handler).not.toHaveBeenCalled();
+    emit(ping, origin);
+    emit(check, origin);
+    await vi.waitFor(() => expect(posts).toHaveLength(4));
+    const target = origin === "null" ? "*" : origin;
+    expect(posts.slice(2)).toStrictEqual([
+      [{ jsonrpc: "2.0", id, result: {} }, target],
+      [{ jsonrpc: "2.0", id: "host", result: { ok: true } }, target],
+    ]);
+    expect(handler).toHaveBeenCalledExactlyOnceWith({});
+    client.close();
+  });
+
+  it("silently drops malformed requests before dispatching handlers or built-ins", async () => {
+    const { client, emit, posts } = embedded({ targetOrigin });
+    const handler = vi.fn(() => ({}));
+    client.onHostRequest("custom", handler);
+    for (const method of ["ping", "custom"]) {
+      const request = { method, id: 1 };
+      for (const invalid of [
+        { jsonrpc: "1.0" }, { jsonrpc: undefined }, { method: false }, { method: null },
+        { result: {} }, { error: {} }, { extra: undefined },
+        ...[undefined, null, false, {}, [], 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1].map(id => ({ id })),
+        ...[undefined, null, true, 42, "x", [], new Date(), new Map()].map(params => ({ params })),
+      ]) emit({ ...request, ...invalid }, targetOrigin);
+      emit({ method, params: {} }, targetOrigin);
+    }
+    await Promise.resolve();
+    expect(handler).not.toHaveBeenCalled();
+    expect(posts).toEqual([]);
+    client.close();
+  });
+
+  it("allows replacing a handler and restoring the default without stale unsubscribes", async () => {
+    const { client, emit, posts } = embedded({ targetOrigin });
+    const handler: HostRequestHandler = async params => ({ echo: params });
+    const first = client.onHostRequest("ping", handler);
+    const second = client.onHostRequest("ping", handler);
+    first();
+    emit({ method: "ping", id: "one", params: { n: 1 } }, targetOrigin);
+    await vi.waitFor(() => expect(posts).toHaveLength(1));
+    second();
+    emit({ method: "ping", id: "two" }, targetOrigin);
+    expect(posts).toStrictEqual([
+      [{ jsonrpc: "2.0", id: "one", result: { echo: { n: 1 } } }, targetOrigin],
+      [{ jsonrpc: "2.0", id: "two", result: {} }, targetOrigin],
+    ]);
+    client.close();
+    expect(() => client.onHostRequest("late", handler)).toThrow("Client closed");
+  });
+
+  it.each([
+    [new RpcError(-32001, "Declined", false), { code: -32001, message: "Declined", data: false }],
+    [new RpcError(-32002, "Unavailable"), { code: -32002, message: "Unavailable" }],
+    [new Error("private details"), { code: -32603, message: "Internal error" }],
+  ] as const)("serializes only public handler errors for %s", async (failure, error) => {
+    const { client, emit, posts } = embedded({ targetOrigin });
+    client.onHostRequest("sync", () => { throw failure; });
+    client.onHostRequest("async", async () => { throw failure; });
+    emit({ id: 1, method: "sync" }, targetOrigin);
+    emit({ id: 2, method: "async" }, targetOrigin);
+    await vi.waitFor(() => expect(posts).toHaveLength(2));
+    expect(posts).toStrictEqual([1, 2].map(id => [{ jsonrpc: "2.0", id, error }, targetOrigin]));
+    client.close();
+  });
+
+  it("keeps host requests separate from an outgoing tool call with the same id", async () => {
+    const { client, sent, emit, reply } = session();
+    const pending = client.callTool("demo");
+    await vi.waitFor(() => expect(sent).toHaveLength(3));
+    const id = sent[2]!.id;
+    emit({ jsonrpc: "2.0", id, method: "ping", result: { mixed: true } });
+    emit({ jsonrpc: "2.0", id, method: "ping" });
+    reply(id, { result: { tool: true } });
+    await expect(pending).resolves.toEqual({ tool: true });
+    expect(sent.slice(3)).toStrictEqual([{ jsonrpc: "2.0", id, result: {} }]);
+    client.close();
+  });
+
+  it("drops both results and errors when closed during an async handler", async () => {
+    const { client, emit, posts } = embedded({ targetOrigin });
+    const handler = vi.fn(async ({ fail }: Metadata) => {
+      await Promise.resolve();
+      if (fail) throw new RpcError(-32000, "Too late");
+      return {};
+    });
+    client.onHostRequest("wait", handler);
+    emit({ id: 1, method: "wait" }, targetOrigin);
+    emit({ id: 2, method: "wait", params: { fail: true } }, targetOrigin);
+    expect(handler).toHaveBeenCalledTimes(2);
+    client.close();
+    await Promise.allSettled(handler.mock.results.map(({ value }) => value));
+    expect(posts).toEqual([]);
+  });
+});
 
 describe("MCP Apps channel", () => {
   it.each([
