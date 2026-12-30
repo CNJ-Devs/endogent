@@ -7,8 +7,9 @@ import { codexProfile } from "./codex.js";
 import { cursorProfile, isCursorClient } from "./cursor.js";
 import { isOpenCodeClient, opencodeProfile } from "./opencode.js";
 import { capability, clientKey, embedded, profile, record } from "./shared.js";
+import { isVSCodeClient, vscodeProfile } from "./vscode.js";
 
-export type HostId = "antigravity" | "codex" | "claude" | "cursor" | "opencode" | "universal";
+export type HostId = "antigravity" | "codex" | "claude" | "cursor" | "opencode" | "vscode" | "universal";
 
 export interface HostHints {
   explicitHost?: string;
@@ -31,6 +32,7 @@ export function normalizeHostId(name: string): HostId | undefined {
   if (/^(?:anthropic)?claude(?:ai|code|desktop|cli)?$/.test(key)) return "claude";
   if (isCursorClient(name)) return "cursor";
   if (isOpenCodeClient(name)) return "opencode";
+  if (isVSCodeClient(name)) return "vscode";
   if (key === "universal") return "universal";
   return undefined;
 }
@@ -42,13 +44,20 @@ function environmentHost(env: HostHints["env"]): HostId | undefined {
   if (env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT) return "claude";
   if (env.CURSOR_TRACE_ID || env.CURSOR_AGENT || env.CURSOR_CLI) return "cursor";
   if (env.OPENCODE || env.OPENCODE_CLI || env.OPENCODE_CLIENT) return "opencode";
-  return normalizeHostId(env.TERM_PROGRAM ?? "");
+  if (env.VSCODE_CLI) return "vscode";
+  return normalizeHostId(env.TERM_PROGRAM ?? "") ?? (env.VSCODE_PID || env.VSCODE_IPC_HOOK_CLI ? "vscode" : undefined);
+}
+
+function disabled(setting: Metadata) {
+  return setting.enabled === false || setting.disabled === true;
 }
 
 function appSettings(capabilities: Metadata) {
   const ui = capability(capabilities, APP_EXTENSION);
-  if (!ui || !Object.hasOwn(ui, "mimeTypes")) return ui;
-  return Array.isArray(ui.mimeTypes) && ui.mimeTypes.includes(APP_MIME_TYPE) ? ui : undefined;
+  if (!ui || disabled(ui)) return undefined;
+  const mimeTypes = Object.hasOwn(ui, "mimeTypes") ? ui.mimeTypes : undefined;
+  if (mimeTypes !== undefined && !(Array.isArray(mimeTypes) && mimeTypes.includes(APP_MIME_TYPE))) return undefined;
+  return { ui, hasAppMimeType: mimeTypes !== undefined };
 }
 
 export function detectHost({ explicitHost, clientInfo, capabilities = {}, env }: HostHints = {}): HostDetection {
@@ -72,6 +81,7 @@ export const HOST_PROFILES: readonly Readonly<HostProfile>[] = Object.freeze([
   claudeProfile("desktop"), claudeProfile("cli"),
   cursorProfile("ide"), cursorProfile("cli"),
   opencodeProfile("ide"), opencodeProfile("cli"),
+  vscodeProfile("ide"), vscodeProfile("cli"),
   profile("universal", "embedded", "*", embedded), profile("universal", "cli"),
 ]);
 
@@ -80,6 +90,7 @@ function defaultEntrypoint(host: HostId, { explicitHost, clientInfo, env }: Host
   for (const name of [explicitHost, clientInfo?.name, env?.TERM_PROGRAM]) {
     if (!name || normalizeHostId(name) !== host) continue;
     const key = clientKey(name);
+    if (key === host) continue;
     if (/(?:cli(?:rs)?|claudecode|cursoragent)$/.test(key)) return "cli";
     if (/(?:ide|desktop|vscode|chatgpt(?:web)?)$/.test(key)) return primary;
   }
@@ -101,16 +112,20 @@ export function resolveHostProfile(
   const rows = [...versionProfiles, ...HOST_PROFILES].filter(row => row.host === host && row.entrypoint === entrypoint);
   const row = rows.find(candidate => candidate.version === version) ?? rows.find(candidate => candidate.version === "*");
   const capabilities = hints.capabilities ?? {};
-  const ui = appSettings(capabilities);
-  if (!ui || entrypoint === "cli" || !row?.features.embedded) return profile(host, entrypoint, version);
+  const app = appSettings(capabilities);
+  if (!app || entrypoint === "cli" || !row || (!row.features.embedded && !app.hasAppMimeType)) {
+    return profile(host, entrypoint, version);
+  }
 
   const features = { ...row.features };
+  features.embedded = true;
   for (const [key, signal] of [["sendMessage", "message"], ["updateModelContext", "updateModelContext"],
     ["openLink", "openLinks"]] as const) {
-    for (const settings of [ui, capabilities]) {
-      if (Object.hasOwn(settings, signal) && settings[signal] !== true && !record(settings[signal])) {
-        features[key] = false;
-      }
+    for (const settings of [app.ui, capabilities]) {
+      if (!Object.hasOwn(settings, signal)) continue;
+      const value = settings[signal];
+      features[key] = value === true || (record(value) && !disabled(value));
+      if (!features[key]) break;
     }
   }
   return profile(host, entrypoint, version, features);

@@ -1,7 +1,7 @@
 export type PluginTarget = "antigravity" | "codex" | "claude" | "cursor" | "opencode";
 
 export interface StandaloneMcpConfig {
-  readonly target: PluginTarget | "generic";
+  readonly target: PluginTarget | "generic" | "vscode";
   readonly format: "json" | "toml";
   readonly content: string;
 }

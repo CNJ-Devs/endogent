@@ -5,9 +5,9 @@ import { APP_EXTENSION, APP_MIME_TYPE, ROUTING_PRECEDENCE, type HostProfile } fr
 import {
   HOST_PROFILES, antigravityProfile, buildOpenAiNavigateNotification, claudeProfile, codexProfile,
   createOpenAiWindowBridge, createWebMcpBridge, cursorProfile, defineAntigravitySurfaceMeta, defineClaudeSurfaceMeta,
-  defineCodexSurfaceMeta, defineCursorSurfaceMeta, defineOpenCodeSurfaceMeta, detectHost, isCursorClient,
-  isOpenAiNavigateNotification, isOpenCodeClient, normalizeHostId, opencodeProfile, resolveHostProfile,
-  supportsClaudeChannel, type AntigravitySurfaceEntrypoint, type CodexSurfaceEntrypoint,
+  defineCodexSurfaceMeta, defineCursorSurfaceMeta, defineOpenCodeSurfaceMeta, defineVSCodeSurfaceMeta, detectHost,
+  isCursorClient, isOpenAiNavigateNotification, isOpenCodeClient, isVSCodeClient, normalizeHostId, opencodeProfile,
+  resolveHostProfile, supportsClaudeChannel, vscodeProfile, type AntigravitySurfaceEntrypoint, type CodexSurfaceEntrypoint,
   type OpenAiNavigateNotification, type WebMcpTool,
 } from "../src/hosts/index.js";
 import { supportsApps } from "../src/server/routing.js";
@@ -31,6 +31,7 @@ describe("host, version and entrypoint profiles", () => {
       "claude/*/cli", "claude/*/desktop", "codex/*/cli", "codex/*/deepLink", "codex/*/file",
       "codex/*/global", "codex/*/thread",
       "cursor/*/cli", "cursor/*/ide", "opencode/*/cli", "opencode/*/ide", "universal/*/cli", "universal/*/embedded",
+      "vscode/*/cli", "vscode/*/ide",
     ]);
     for (const { host, version, entrypoint, features } of hostFixtures.profiles) {
       expect(resolveHostProfile({ clientInfo: { name: host, version }, entrypoint, capabilities: apps }))
@@ -77,10 +78,10 @@ describe("host, version and entrypoint profiles", () => {
   });
 
   it("keeps desktop and IDE surfaces distinct from every CLI", () => {
-    for (const row of [claudeProfile("desktop"), cursorProfile("ide"), opencodeProfile("ide")]) {
+    for (const row of [claudeProfile("desktop"), cursorProfile("ide"), opencodeProfile("ide"), vscodeProfile("ide")]) {
       expect(row.features).toMatchObject({ embedded: true, respectsVisibility: true, openLink: true });
     }
-    for (const factory of [antigravityProfile, codexProfile, claudeProfile, cursorProfile, opencodeProfile]) {
+    for (const factory of [antigravityProfile, codexProfile, claudeProfile, cursorProfile, opencodeProfile, vscodeProfile]) {
       expect(factory("cli", "1")).toMatchObject({
         entrypoint: "cli", version: "1",
         features: { embedded: false, respectsVisibility: false, webMcp: false, openaiWidget: false },
@@ -118,10 +119,33 @@ describe("host signals and negotiated capabilities", () => {
     ["Claude Desktop", "claude", "desktop"], ["claude-code", "claude", "cli"],
     ["Cursor IDE", "cursor", "ide"], ["cursor-agent", "cursor", "cli"],
     ["OpenCode.AI", "opencode", "ide"], ["open_code_cli", "opencode", "cli"],
+    ["VS Code", "vscode", "ide"], ["vscode-insiders", "vscode", "ide"],
+    ["Visual Studio Code", "vscode", "ide"], ["Visual Studio Code - Insiders", "vscode", "ide"],
+    ["GitHub Copilot", "vscode", "ide"], ["GitHub.copilot-chat", "vscode", "ide"],
+    ["VS Code CLI", "vscode", "cli"], ["GitHub Copilot CLI", "vscode", "cli"],
   ])("normalizes %s", (name, host, entrypoint) => {
     expect(normalizeHostId(name)).toBe(host);
     expect(resolveHostProfile({ clientInfo: { name }, capabilities: apps })).toMatchObject({ host, entrypoint });
     expect(resolveHostProfile({ explicitHost: name, capabilities: apps })).toMatchObject({ host, entrypoint });
+  });
+
+  it("bounds VS Code aliases and keeps inherited editor hints below more specific host signals", () => {
+    expect(isVSCodeClient("VS Code - Insiders")).toBe(true);
+    for (const name of ["code", "copilot", "vscode-proxy", "other-github-copilot", "Cursor-VSCode", "codex-vscode"]) {
+      expect(isVSCodeClient(name)).toBe(false);
+    }
+    expect(normalizeHostId("Cursor-VSCode")).toBe("cursor");
+    expect(normalizeHostId("codex-vscode")).toBe("codex");
+    for (const env of [{ TERM_PROGRAM: "vscode" }, { VSCODE_PID: "1" }, { VSCODE_IPC_HOOK_CLI: "socket" }]) {
+      expect(resolveHostProfile({ env, capabilities: apps })).toMatchObject({ host: "vscode", entrypoint: "ide" });
+      expect(detectHost({ env: { ...env, CURSOR_TRACE_ID: "trace" } }).host).toBe("cursor");
+      expect(detectHost({ env: { ...env, TERM_PROGRAM: "Cursor" } }).host).toBe("cursor");
+      expect(detectHost({ clientInfo: { name: "OpenCode" }, env }).host).toBe("opencode");
+    }
+    expect(resolveHostProfile({ env: { VSCODE_CLI: "1", TERM_PROGRAM: "vscode" }, capabilities: apps }))
+      .toMatchObject({ host: "vscode", entrypoint: "cli", features: { embedded: false } });
+    expect(resolveHostProfile({ explicitHost: "vscode", clientInfo: { name: "GitHub Copilot CLI" }, capabilities: apps }))
+      .toMatchObject({ host: "vscode", entrypoint: "cli", features: { embedded: false } });
   });
 
   it("bounds ChatGPT aliases and prioritizes the client over supplied CLI hints", () => {
@@ -181,7 +205,8 @@ describe("host signals and negotiated capabilities", () => {
 
   it("matches server UI negotiation including MIME selection, legacy flags and negative precedence", () => {
     for (const capabilities of [
-      {}, apps, { [APP_EXTENSION]: {} }, { experimental: { [APP_EXTENSION]: true } },
+      {}, apps, { [APP_EXTENSION]: {} }, { [APP_EXTENSION]: { mimeTypes: undefined } },
+      { experimental: { [APP_EXTENSION]: true } },
       { extensions: { [APP_EXTENSION]: true } }, { experimental: { [APP_EXTENSION]: { mimeTypes: [] } } },
       ...[false, null, [], "yes", { mimeTypes: "text/html" }, { mimeTypes: ["text/html"] }].map(value => ({
         extensions: { [APP_EXTENSION]: value }, experimental: { [APP_EXTENSION]: {} }, [APP_EXTENSION]: true,
@@ -193,7 +218,32 @@ describe("host signals and negotiated capabilities", () => {
     }
   });
 
-  it("allows explicit capability denials to narrow a surface without enabling unsupported features", () => {
+  it.each(["cursor", "vscode", "universal"])("negotiates advertised UI operations on %s while keeping CLI off", explicitHost => {
+    const ui = { mimeTypes: ["text/html", APP_MIME_TYPE], message: { text: {} }, updateModelContext: true, openLinks: {} };
+    const extension = { [APP_EXTENSION]: ui };
+    for (const capabilities of [{ extensions: extension }, { experimental: extension }, extension]) {
+      const hints = { explicitHost, capabilities };
+      expect(resolveHostProfile(hints).features).toMatchObject({
+        embedded: true, sendMessage: true, updateModelContext: true, openLink: true, preservesConversation: false,
+      });
+      expect(Object.values(resolveHostProfile({ ...hints, entrypoint: "cli" }).features).some(Boolean)).toBe(false);
+    }
+    expect(resolveHostProfile({ explicitHost, capabilities: apps }).features)
+      .toMatchObject({ sendMessage: false, updateModelContext: false, openLink: true });
+  });
+
+  it("lets explicit MIME and link support override a conservative version row independently", () => {
+    const clientInfo = { name: "VS Code", version: "1" };
+    const row = { ...vscodeProfile("ide", "1"), features: { embedded: false, openLink: false } };
+    const resolve = (ui: object) =>
+      resolveHostProfile({ clientInfo, capabilities: { [APP_EXTENSION]: ui } }, [row]).features;
+    expect(resolve({})).toMatchObject({ embedded: false, openLink: false });
+    expect(resolve({ mimeTypes: [APP_MIME_TYPE] })).toMatchObject({ embedded: true, openLink: false });
+    expect(resolve({ mimeTypes: [APP_MIME_TYPE], openLinks: true })).toMatchObject({ embedded: true, openLink: true });
+    expect(row.features).toEqual({ embedded: false, openLink: false });
+  });
+
+  it("honors denials in either location and leaves unspecified operations at their defaults", () => {
     const capabilities = { [APP_EXTENSION]: { message: false, openLinks: null }, updateModelContext: false };
     expect(resolveHostProfile({ explicitHost: "antigravity", capabilities }).features).toMatchObject({
       embedded: true, sendMessage: false, updateModelContext: false, openLink: false,
@@ -201,7 +251,24 @@ describe("host signals and negotiated capabilities", () => {
     expect(resolveHostProfile({
       explicitHost: "antigravity", entrypoint: "global",
       capabilities: { [APP_EXTENSION]: { message: {}, updateModelContext: {} } },
-    }).features).toMatchObject({ sendMessage: false, updateModelContext: false });
+    }).features).toMatchObject({ sendMessage: true, updateModelContext: true, preservesConversation: false });
+    for (const denied of [false, null, [], "yes", { enabled: false }, { disabled: true }]) {
+      const extension = { [APP_EXTENSION]: { message: denied, updateModelContext: {}, openLinks: denied } };
+      expect(resolveHostProfile({
+        explicitHost: "claude", capabilities: { extensions: extension, message: true, updateModelContext: denied },
+      }).features).toMatchObject({ embedded: true, sendMessage: false, updateModelContext: false, openLink: false });
+    }
+    expect(resolveHostProfile({
+      explicitHost: "cursor", capabilities: { [APP_EXTENSION]: true, message: true, updateModelContext: {} },
+    }).features).toMatchObject({ sendMessage: true, updateModelContext: true, openLink: true });
+  });
+
+  it("never revives a disabled or incompatible current declaration through operation flags or aliases", () => {
+    const operations = { message: true, updateModelContext: true, openLinks: true };
+    for (const value of [false, { enabled: false }, { disabled: true }, { ...operations, mimeTypes: ["text/html"] }]) {
+      const capabilities = { extensions: { [APP_EXTENSION]: value }, [APP_EXTENSION]: operations, ...operations };
+      expect(Object.values(resolveHostProfile({ explicitHost: "vscode", capabilities }).features).some(Boolean)).toBe(false);
+    }
   });
 
   it("probes Claude channel declarations independently of app support", () => {
@@ -215,8 +282,8 @@ describe("host signals and negotiated capabilities", () => {
 });
 
 describe("portable surface metadata", () => {
-  it("emits standard metadata for Claude, Cursor and OpenCode", () => {
-    for (const define of [defineClaudeSurfaceMeta, defineCursorSurfaceMeta, defineOpenCodeSurfaceMeta]) {
+  it("emits standard metadata for Claude, Cursor, OpenCode and VS Code", () => {
+    for (const define of [defineClaudeSurfaceMeta, defineCursorSurfaceMeta, defineOpenCodeSurfaceMeta, defineVSCodeSurfaceMeta]) {
       expect(define({ resourceUri })).toEqual({ ui: { resourceUri } });
       expect(() => define({ resourceUri: "ui://" })).toThrow(TypeError);
       expect(() => define({ resourceUri, csp: { resourceDomains: ["blob:"] } })).toThrow(TypeError);
