@@ -25,7 +25,7 @@
   },
   "type": "module",
   "sideEffects": false,
-  "engines": { "node": ">=22.13" },
+  "engines": { "node": ">=20.19" },
   "files": ["dist"],
   "exports": {
     "./client": {

@@ -1,6 +1,8 @@
 # endogent
 
-Headless, dependency-free MCP contracts, server protocol helpers, SEP-1865 MCP Apps client/surface primitives, host profiles, and portable plugin compilation for host-embedded applications (**Host → App**).
+Headless MCP contracts, server protocol helpers, SEP-1865 MCP Apps client/surface primitives, host profiles, and portable plugin compilation for host-embedded applications (**Host → App**).
+
+The portable `contracts` and browser `client` layers run without external packages or Node.js built-ins. Higher layers keep runtime dependencies minimal and use only pure libraries with a clear purpose. UI frameworks, databases, and host-specific stacks stay outside the runtime.
 
 ## What it does
 
@@ -28,7 +30,7 @@ Presentation UI, domain state persistence, network tunneling, and external agent
 
 ## Development
 
-Requires Node.js `>= 22.13`:
+Requires Node.js `>= 20.19`.
 
 ```sh
 npm ci
