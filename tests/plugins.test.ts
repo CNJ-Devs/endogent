@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import {
   compileAllPluginBundles, compilePluginBundle, diagnosePluginBundle, formatStandaloneMcpConfig, verifyPluginLink,
   type CompiledPluginBundle, type PluginLinkExpectation, type PluginTarget, type PortableMcpServer,
@@ -71,8 +71,12 @@ describe("portable plugin compiler", () => {
   });
 
   it("keeps Claude commands and Cursor rules, hooks and MCP file references distinct", () => {
+    const source: PortablePluginManifest = manifest;
+    expectTypeOf(source.hooks).toEqualTypeOf<string | undefined>();
     expect(contents(compilePluginBundle(manifest, "claude"))).toEqual({
-      ".claude-plugin/plugin.json": { ...common, mcpServers: "./.mcp.json", skills: "./skills/", commands: "./commands" },
+      ".claude-plugin/plugin.json": {
+        ...common, mcpServers: "./.mcp.json", skills: "./skills/", commands: "./commands", hooks: "./hooks/hooks.json",
+      },
       ".mcp.json": { mcpServers: manifest.mcpServers },
     });
     expect(contents(compilePluginBundle(manifest, "cursor"))).toEqual({
@@ -82,6 +86,44 @@ describe("portable plugin compiler", () => {
       },
       "mcp.json": { mcpServers: manifest.mcpServers },
     });
+  });
+
+  it("round-trips inline hooks only in Claude bundles and keeps path checks on other hosts", () => {
+    const hooks = { SessionStart: [{ hooks: [{ type: "command", command: "echo ready" }] }] };
+    const input: PortablePluginManifest<typeof hooks> = { ...manifest, hooks };
+    for (const bundle of compileAllPluginBundles(input)) {
+      expect(bundle.diagnostics).toEqual([]);
+      expect(diagnosePluginBundle({ manifest: input, compiledFiles: bundle.files })).toEqual([]);
+      const files = contents(bundle);
+      if (bundle.target === "claude") {
+        expect(files[".claude-plugin/plugin.json"]).toStrictEqual({
+          ...common, mcpServers: "./.mcp.json", skills: "./skills/", commands: "./commands", hooks,
+        });
+      } else {
+        for (const value of Object.values(files)) expect(value).not.toHaveProperty("hooks");
+      }
+    }
+    for (const path of [".cursor-plugin/plugin.json", ".codex-plugin/plugin.json"]) {
+      const compiledFiles = { [path]: JSON.stringify({ hooks }) };
+      expect(diagnosePluginBundle({ manifest, compiledFiles }))
+        .toMatchObject([{ code: "unsafe-path", path: path + "#hooks" }]);
+    }
+  });
+
+  it("keeps Claude plugin roots strict and accepts only safe hook paths or inline objects", () => {
+    const path = ".claude-plugin/plugin.json";
+    const { hooks, ...withoutHooks } = manifest;
+    expect(contents(compilePluginBundle(withoutHooks, "claude"))[path]).not.toHaveProperty("hooks");
+    expect(contents(compilePluginBundle({ ...manifest, hooks: "./" + hooks }, "claude"))[path].hooks).toBe("./" + hooks);
+    for (const extra of [{ agents: "./agents/" }, { unexpected: true }]) {
+      expect(() => compilePluginBundle({ ...manifest, ...extra }, "claude")).toThrow(TypeError);
+    }
+    for (const hooks of ["../out", "/hooks.json", null, [], true, 1]) {
+      const invalid = JSON.parse(JSON.stringify({ ...manifest, hooks }));
+      expect(() => compilePluginBundle(invalid, "claude")).toThrow(TypeError);
+      expect(diagnosePluginBundle({ manifest, compiledFiles: { [path]: JSON.stringify({ hooks }) } }))
+        .toMatchObject([{ code: "unsafe-path", path: path + "#hooks" }]);
+    }
   });
 
   it("maps OpenCode local argv, environment and remote URL without inventing optional fields", () => {

@@ -2,9 +2,11 @@ import {
   diagnosePluginBundle, record, safeArgument, safeCommand, safePath, safeServerName, semver, targets, validEnvironment,
 } from "./doctor.js";
 import type {
-  CompiledPluginBundle, PluginCompileOptions, PluginTarget, PortableMcpServer, PortablePluginManifest,
+  CompiledPluginBundle, PluginCompileOptions, PluginHooks, PluginTarget, PortableMcpServer, PortablePluginManifest,
   StandaloneMcpConfig,
 } from "./types.js";
+
+type Manifest = PortablePluginManifest<PluginHooks>;
 
 // Snapshot plain data in key order. Getters and toJSON must not rewrite validated fields during emission.
 function snapshot<T>(input: T, ancestors = new Set<object>()): T {
@@ -45,7 +47,7 @@ function validateServer(name: string, server: PortableMcpServer) {
   }
 }
 
-function validateServers(servers: PortablePluginManifest["mcpServers"]) {
+function validateServers(servers: Manifest["mcpServers"]) {
   if (!record(servers) || !Object.keys(servers).length) throw new TypeError("Expected a non-empty mcpServers map");
   for (const [name, server] of Object.entries(servers)) validateServer(name, server);
 }
@@ -132,7 +134,7 @@ function marketplaceEntry(name: string, marketplace: NonNullable<PluginCompileOp
   };
 }
 
-function prepare(input: PortablePluginManifest, options: PluginCompileOptions) {
+function prepare(input: Manifest, options: PluginCompileOptions) {
   const manifest = snapshot(input);
   const { marketplace, ...checks } = snapshot(options);
   const { name, version, description } = manifest;
@@ -149,18 +151,19 @@ function prepare(input: PortablePluginManifest, options: PluginCompileOptions) {
 function render({ manifest, diagnostics, marketplace }: ReturnType<typeof prepare>, target: PluginTarget): CompiledPluginBundle {
   if (!targets.includes(target)) throw new TypeError("Unsupported plugin target");
   const { name, version, description, author, homepage, repository, license, keywords, displayName,
-    suggestedPrompts, logo, skillsDir, commandsDir, rulesDir, hooks, interface: ui } = manifest;
+    suggestedPrompts, logo, skillsDir, commandsDir, rulesDir, hooks, interface: ui, mcpServers,
+    surfaces: _surfaces, ...extra } = manifest;
   const files: Record<string, string> = {};
   function emit(path: string, data: unknown) {
     if (!safePath(path)) throw new TypeError("Unsafe virtual file path");
     files[path] = prettyJson(data);
   }
-  const servers = Object.fromEntries(Object.entries(manifest.mcpServers)
+  const servers = Object.fromEntries(Object.entries(mcpServers)
     .map(([key, server]) => [key, compileServer(server, target)]));
   const common = { name, version, description, author, homepage, repository, license, keywords };
   const skills = skillsDir && relative(skillsDir);
   const icon = logo && relative(logo);
-  const hookPath = hooks && relative(hooks);
+  const hookPath = typeof hooks === "string" ? relative(hooks) : undefined;
   switch (target) {
     case "antigravity":
       emit("plugin.json", { ...common, displayName, logo: icon, suggestedPrompts, skills: skills && [skills] });
@@ -179,12 +182,16 @@ function render({ manifest, diagnostics, marketplace }: ReturnType<typeof prepar
         emit(".agents/plugins/marketplace.json", marketplaceEntry(name, marketplace));
       }
       break;
-    case "claude":
+    case "claude": {
+      const unknown = Object.keys(extra)[0];
+      if (unknown !== undefined) throw new TypeError(`Unknown Claude plugin manifest field "${unknown}"`);
       emit(".claude-plugin/plugin.json", {
         ...common, mcpServers: "./.mcp.json", skills, commands: commandsDir && relative(commandsDir),
+        hooks: hookPath ?? hooks,
       });
       emit(".mcp.json", { mcpServers: servers });
       break;
+    }
     case "cursor":
       emit(".cursor-plugin/plugin.json", {
         ...common, displayName, logo: icon, skills, rules: rulesDir && relative(rulesDir),
@@ -200,13 +207,13 @@ function render({ manifest, diagnostics, marketplace }: ReturnType<typeof prepar
 }
 
 export function compilePluginBundle(
-  manifest: PortablePluginManifest, target: PluginTarget, options: PluginCompileOptions = {},
+  manifest: Manifest, target: PluginTarget, options: PluginCompileOptions = {},
 ): CompiledPluginBundle {
   return render(prepare(manifest, options), target);
 }
 
 export function compileAllPluginBundles(
-  manifest: PortablePluginManifest, selected: readonly PluginTarget[] = targets, options: PluginCompileOptions = {},
+  manifest: Manifest, selected: readonly PluginTarget[] = targets, options: PluginCompileOptions = {},
 ): readonly CompiledPluginBundle[] {
   const source = prepare(manifest, options);
   return selected.map(target => render(source, target));

@@ -4,7 +4,7 @@ import { isDomainName, surfaceEntrypoints, surfaceMeta, type SurfaceMetaOptions 
 
 export type CodexSurfaceEntrypoint =
   | { type: "thread" }
-  | { type: "global" }
+  | { type: "global"; greeting?: string }
   | { type: "deepLink"; patterns: readonly string[] }
   | { type: "file"; extensions: readonly string[] };
 export type CodexEntrypoint = CodexSurfaceEntrypoint["type"] | "cli";
@@ -16,11 +16,12 @@ export function codexProfile(entrypoint: CodexEntrypoint, version?: string) {
   } : {});
 }
 
-export interface CodexSurfaceOptions extends SurfaceMetaOptions {
+/** Set legacyWidgetMeta to false for SEP-1865 hosts that do not need ChatGPT widget fields. */
+export type CodexSurfaceOptions<Legacy extends boolean = true> = SurfaceMetaOptions & {
   entrypoints?: readonly ("thread" | "global" | CodexSurfaceEntrypoint)[];
   widgetAccessible?: boolean;
   allowBlob?: boolean;
-}
+} & (Legacy extends true ? { legacyWidgetMeta?: true } : { legacyWidgetMeta: false });
 
 function isDeepLinkPattern(value: string) {
   // Only the authority has host-specific restrictions. Preserve URLPattern syntax in the path and query.
@@ -46,11 +47,13 @@ function entrypointList(value: unknown, valid: (item: string) => boolean): strin
   return items;
 }
 
-function codexEntrypoint({ type, patterns, extensions }: Metadata): CodexSurfaceEntrypoint {
+function codexEntrypoint({ type, greeting, patterns, extensions }: Metadata): CodexSurfaceEntrypoint {
   switch (type) {
     case "thread":
-    case "global":
       return { type };
+    case "global":
+      if (greeting !== undefined && typeof greeting !== "string") throw new TypeError("Expected a string greeting");
+      return { type, ...(greeting !== undefined && { greeting }) };
     case "deepLink":
       return { type, patterns: entrypointList(patterns, isDeepLinkPattern) };
     case "file":
@@ -60,13 +63,9 @@ function codexEntrypoint({ type, patterns, extensions }: Metadata): CodexSurface
   }
 }
 
-export function defineCodexSurfaceMeta(options: CodexSurfaceOptions) {
-  const { entrypoints = ["thread"], widgetAccessible = false, allowBlob = false } = options;
-  const { ui } = surfaceMeta(options, allowBlob === true);
+function widgetMeta(ui: ReturnType<typeof surfaceMeta>["ui"], widgetAccessible = false) {
   const { connectDomains = [], resourceDomains = [], frameDomains } = ui.csp ?? {};
   return {
-    ui,
-    "openai/ui": { entrypoints: surfaceEntrypoints(entrypoints, codexEntrypoint) },
     "openai/outputTemplate": ui.resourceUri,
     "openai/widgetAccessible": widgetAccessible,
     "openai/widgetCSP": {
@@ -74,6 +73,23 @@ export function defineCodexSurfaceMeta(options: CodexSurfaceOptions) {
       resource_domains: resourceDomains,
       ...(frameDomains !== undefined && { frame_domains: frameDomains }),
     },
+  };
+}
+
+type CodexUiMeta = ReturnType<typeof surfaceMeta> & { "openai/ui": { entrypoints: CodexSurfaceEntrypoint[] } };
+type WidgetMeta = ReturnType<typeof widgetMeta>;
+
+export function defineCodexSurfaceMeta(options: CodexSurfaceOptions): CodexUiMeta & WidgetMeta;
+export function defineCodexSurfaceMeta(options: CodexSurfaceOptions<false>): CodexUiMeta;
+export function defineCodexSurfaceMeta(options: CodexSurfaceOptions<boolean>): CodexUiMeta & Partial<WidgetMeta>;
+export function defineCodexSurfaceMeta(options: CodexSurfaceOptions<boolean>) {
+  const { entrypoints = ["thread"], legacyWidgetMeta = true, allowBlob } = options;
+  if (typeof legacyWidgetMeta !== "boolean") throw new TypeError("Expected a boolean legacyWidgetMeta");
+  const { ui } = surfaceMeta(options, allowBlob === true);
+  return {
+    ui,
+    "openai/ui": { entrypoints: surfaceEntrypoints(entrypoints, codexEntrypoint) },
+    ...(legacyWidgetMeta && widgetMeta(ui, options.widgetAccessible)),
   };
 }
 
