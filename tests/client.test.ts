@@ -142,6 +142,30 @@ describe("MCP Apps channel", () => {
     client.close();
   });
 
+  it("exposes negotiated capabilities and context inside initial handshake callbacks", async () => {
+    const { client, host, emit } = session(structuredClone(handshake));
+    const seen: Array<{ event: string; caps: Metadata | undefined; ctx: Metadata | undefined }> = [];
+    const origPost = host.postMessage.bind(host);
+    host.postMessage = (message: unknown, origin: string) => {
+      origPost(message, origin);
+      if ((message as { method?: string })?.method === "ui/notifications/initialized") {
+        emit({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: {} } });
+      }
+    };
+    client.onHostContext(() => {
+      seen.push({ event: "context", caps: client.getHostCapabilities(), ctx: client.getHostContext() });
+    });
+    client.onToolResult(() => {
+      seen.push({ event: "tool-result", caps: client.getHostCapabilities(), ctx: client.getHostContext() });
+    });
+    await client.initialize();
+    expect(seen).toEqual([
+      { event: "tool-result", caps: handshake.hostCapabilities, ctx: handshake.hostContext },
+      { event: "context", caps: handshake.hostCapabilities, ctx: handshake.hostContext },
+    ]);
+    client.close();
+  });
+
   it("keeps host state unavailable if the initialized notification fails", async () => {
     const { client, host } = session();
     const initialized = client.initialize();

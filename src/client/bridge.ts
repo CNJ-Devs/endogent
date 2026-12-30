@@ -60,14 +60,14 @@ export function createEndogentClient(options: EndogentClientOptions) {
     if (result.protocolVersion !== UI_VERSION || !record(result.hostCapabilities) || !record(result.hostContext)) {
       throw new TypeError("Invalid MCP Apps initialization");
     }
-    const negotiated = structuredClone(result.hostCapabilities);
+    hostCapabilities = structuredClone(result.hostCapabilities);
     context = structuredClone(result.hostContext);
     try {
       rpc.notify("ui/notifications/initialized", {});
       receive("ui/notifications/host-context-changed", {});
-      hostCapabilities = negotiated;
       return hostCapabilities;
     } catch (error) {
+      hostCapabilities = undefined;
       context = undefined;
       throw error;
     }
