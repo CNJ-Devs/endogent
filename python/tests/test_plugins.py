@@ -74,7 +74,8 @@ class PluginCompiler(unittest.TestCase):
         for item in ({"command": ""}, {"command": "a/../b"}, {**LOCAL, "args": ["--file=..\\x"]},
                      {**LOCAL, "env": {"K": "a\0b"}}, {**LOCAL, "env": {"X=Y": "v"}}, {**LOCAL, **REMOTE},
                      {"url": "file:///x"}, {"url": "https:///x"}, {"url": "https://example.org:65536"},
-                     {"url": "https://127.0.0.256/"}, {"url": "https://bad.123/"}):
+                     {"url": "https://127.0.0.256/"}, {"url": "https://bad.123/"},
+                     {"url": "https://[v1.test]"}, {"url": "https://xn--a.com/"}):
             for target in (*TARGETS, "generic", "vscode"):
                 with self.assertRaises(TypeError):
                     format_standalone_mcp_config("app", item, target)
@@ -103,7 +104,7 @@ class PluginDiagnostics(unittest.TestCase):
                 data = {"manifest": {**MANIFEST, "version": version}, "previousVersion": previous}
                 issues = diagnose_plugin_bundle(data)
                 self.assertEqual([issue["code"] for issue in issues], [] if i > j else ["stale-version"])
-        builds = [{"uri": "ui://a", "html": "<!-- license --><HTML data-build='r1'>", "expectedBuild": "r1"},
+        builds = [{"uri": "ui://a", "html": "\ufeff<!-- license --><HTML data-build='r1'>", "expectedBuild": "r1"},
                   {"uri": "ui://b", "html": "<!-- <html data-build='1.2.3-rc.2'> --><html>"}]
         issues = diagnose_plugin_bundle({"manifest": MANIFEST, "htmlSnapshots": builds})
         self.assertEqual([issue["path"] for issue in issues], ["ui://b"])

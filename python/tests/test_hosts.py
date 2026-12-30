@@ -113,6 +113,8 @@ class SurfaceMetadata(unittest.TestCase):
         self.assertEqual(len(result["openai/ui"]["entrypoints"][3]["patterns"]), 2)
 
     def test_strict_metadata_is_distinct_from_server_csp_filtering(self):
+        with self.assertRaises(TypeError):
+            hosts.define_vscode_surface_meta({"resourceUri": "ui://ex\x00ample/"})
         for adapter in (hosts.define_antigravity_surface_meta, hosts.define_codex_surface_meta):
             for extra in ({"resourceUri": "ui://"}, {"prefersBorder": 0}, {"entrypoints": ["cli"]},
                           {"csp": {"typo": []}}, {"csp": {"resourceDomains": ["blob:"]}},

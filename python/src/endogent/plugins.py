@@ -4,7 +4,7 @@ import json
 import re
 from urllib.parse import unquote, urlsplit
 
-from .contracts import is_resource_uri, json_stringify, valid_numeric_host
+from .contracts import array_index, is_resource_uri, json_stringify, valid_authority, valid_web_host
 
 TARGETS = ("antigravity", "codex", "claude", "cursor", "opencode")
 _RESERVED = ("__proto__", "prototype", "constructor")
@@ -17,9 +17,7 @@ _ABSENT = object()
 
 def _key_order(key):
     # JS enumerates array-index keys before other keys, even after a lexical sort.
-    if re.fullmatch(r"0|[1-9][0-9]{0,9}", key) and int(key) < 2**32 - 1:
-        return (0, int(key))
-    return (1, key.encode("utf-16-be", "surrogatepass"))
+    return (array_index(key), key.encode("utf-16-be", "surrogatepass"))
 
 
 def _snapshot(value, parents=frozenset()):
@@ -98,14 +96,12 @@ def _remote_url(url):
         return False
     try:
         parsed = urlsplit(url)
-        # urlsplit defers port validation until the property is accessed.
-        _ = parsed.port
-        if not parsed.hostname:
+        if not valid_authority(parsed):
             return False
         host = unquote(parsed.hostname, errors="strict")
         if ":" in host:
             return parsed.netloc.rsplit("@", 1)[-1].startswith("[") and "%" not in host
-        return valid_numeric_host(host) and not re.search(r"[\s\x00-\x1f\x7f#%/<>?@\[\\\]^|]", host)
+        return valid_web_host(host) and not re.search(r"[\s\x00-\x1f\x7f#%/<>?@\[\\\]^|]", host)
     except ValueError:
         return False
 

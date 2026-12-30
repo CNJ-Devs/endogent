@@ -7,14 +7,15 @@ from .contracts import MAX_RESOURCE_BYTES
 from .server import define_app_surface
 
 
-_PROLOG = re.compile(r"\s*(?:<!--.*?-->|<!doctype\s+html\s*>)", re.I | re.S)
-_ROOT = re.compile(r"\s*<html(?=[\s>])", re.I)
-_ATTRIBUTE = re.compile(r"""\s+([^\s"'<>=/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>=`]+)))?""")
-_END = re.compile(r"\s*>")
+# ECMAScript whitespace includes U+FEFF. Match the original text so the BOM remains in the digest.
+_PROLOG = re.compile(r"[\s\ufeff]*(?:<!--.*?-->|<!doctype[\s\ufeff]+html[\s\ufeff]*>)", re.I | re.S)
+_ROOT = re.compile(r"[\s\ufeff]*<html(?=[\s\ufeff>])", re.I)
+_ATTRIBUTE = re.compile(r"""[\s\ufeff]+([^\s\ufeff"'<>=/]+)(?:[\s\ufeff]*=[\s\ufeff]*(?:"([^"]*)"|'([^']*)'|([^\s\ufeff"'<>=`]+)))?""")
+_END = re.compile(r"[\s\ufeff]*>")
 
 
 def _validate_build(build: str) -> None:
-    if not isinstance(build, str) or not build or re.search(r"""[\s"'&<>]""", build):
+    if not isinstance(build, str) or not build or re.search(r"""[\s\ufeff"'&<>]""", build):
         raise TypeError("Invalid data-build value")
 
 

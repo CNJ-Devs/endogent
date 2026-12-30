@@ -290,7 +290,7 @@ class ConfirmationUnavailableError(RuntimeError):
 
 
 def canonicalize_json(value: object) -> str:
-    """Sort plain JSON object keys by UTF-16 code unit, including numeric-looking keys."""
+    """Sort keys by UTF-16 code unit. Use strings for integers outside JavaScript's safe range."""
     return json_stringify(value, canonical=True)
 
 

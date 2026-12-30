@@ -51,6 +51,12 @@ class ProtocolTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             server.create_protocol_resolver()(call)
 
+    def test_wire_key_order_matches_javascript_array_indices(self):
+        context = self.resolve(self.mcp["initialize"])
+        caps = {"z": True, "2": "two", "01": False, "1": "one", "4294967295": {}, "0": 1}
+        settings = {**self.mcp["initializeResult"], "capabilities": caps}
+        assert_ts(self, "server", "handshakeResult", [context, settings], server.handshake_result(context, settings))
+
     def test_malformed_stateless_requests_never_use_the_legacy_session(self):
         self.resolve(self.mcp["initialize"])
         meta = self.mcp["call"]["params"]["_meta"]
@@ -124,10 +130,12 @@ class RoutingAndResources(unittest.TestCase):
             result = server.compile_csp(*args)
             self.assertEqual(result, vector["expected"])
             assert_ts(self, "server", "compileCsp", args, result)
-        permitted = ["http://[::1]:80", "wss://*.example.com:443", "ws://localhost"]
+        permitted = ["http://[::1]:80", "wss://*.example.com:443", "ws://localhost",
+                     "https://xn--fa-hia.de", "https://xn--bcher-kva.de"]
         requested = {"connectDomains": permitted + [
             "blob:", "https://x/", "https://user@x", "https://x:65536", "https://x\n",
             "https://256.1.1.1", "https://*.127.0.0.1", "https://bad.123", "https://[::",
+            "https://xn--a.com", "https://xn--example.org", "https://xn--bcher-2pa.test",
             "https://x/path/..", "https://*.example..org", "https://bad-.example", "ws://localhost",
         ]}
         result = server.compile_csp("codex", requested)
@@ -229,6 +237,6 @@ class FormConfirmation(unittest.TestCase):
         assert_ts(self, "server", "canonicalizeJson", [data], server.canonicalize_json(data))
         cycle = []
         cycle.append(cycle)
-        for bad in (cycle, float("inf"), {1: 2}, {"foo": object()}):
+        for bad in (cycle, float("inf"), {1: 2}, {"foo": object()}, {"id": 2**53 + 1}, {"id": -2**53}):
             with self.assertRaises(TypeError):
                 server.canonicalize_json(bad)

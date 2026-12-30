@@ -12,7 +12,7 @@ from endogent.surface import define_app_surface, snapshot_app_html
 
 class SurfaceTests(unittest.TestCase):
     def test_prebuilt_snapshot_is_read_once_and_detached_from_the_resource(self):
-        html = "<!-- license -->\n<!doctype html><HTML data-build = '2'>你好</HTML>"
+        html = "\ufeff<!-- license -->\n<!doctype html><HTML data-build = '2'>你好</HTML>"
         loader = Mock(return_value=html)
         snapshot = snapshot_app_html({"build": "2", "html": loader})
         self.assertEqual(snapshot["uiSha256"], hashlib.sha256(html.encode()).hexdigest())
@@ -30,8 +30,9 @@ class SurfaceTests(unittest.TestCase):
         surface.read()["contents"][0].clear()
         self.assertEqual(surface.read()["contents"][0]["text"], html)
         loader.assert_called_once_with()
-        with self.assertRaises(TypeError):
-            define_app_surface({**registration, "uri": "ui://"})
+        for invalid in ("ui://", "ui://[v1.test]", "ui://[::1%25foo]", "ui://ex\x00ample/"):
+            with self.assertRaises(TypeError):
+                define_app_surface({**registration, "uri": invalid})
 
     def test_inline_escaping_happens_before_budget_and_hashing(self):
         source = {"build": "r1", "body": "<main>📚</main>", "script": 'const x = "</ScRiPt></style>";',
