@@ -6,7 +6,7 @@ export {
   LoopbackError, RpcError, type LoopbackClientOptions, type PostMessageOptions,
 } from "./transport.js";
 export {
-  applyHostCssVariables, observeAutoResize, onSurfaceVisible, type AutoResizeOptions,
+  applyHostCssVariables, observeAutoResize, onSurfaceVisible, type AutoResizeOptions, type ViewSize,
 } from "./lifecycle.js";
 export { VersionConflictError, type CallToolOptions } from "../contracts/version.js";
 export {
