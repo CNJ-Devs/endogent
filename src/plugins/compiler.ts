@@ -1,8 +1,9 @@
 import {
-  diagnosePluginBundle, record, safeCommand, safePath, safeServerName, semver, targets, validEnvironment,
+  diagnosePluginBundle, record, safeArgument, safeCommand, safePath, safeServerName, semver, targets, validEnvironment,
 } from "./doctor.js";
 import type {
   CompiledPluginBundle, PluginCompileOptions, PluginTarget, PortableMcpServer, PortablePluginManifest,
+  StandaloneMcpConfig,
 } from "./types.js";
 
 // Snapshot plain data in key order. Getters and toJSON must not rewrite validated fields during emission.
@@ -29,25 +30,29 @@ function slug(value: string) {
   return typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
 }
 
-function validateServers(servers: PortablePluginManifest["mcpServers"]) {
-  if (!record(servers) || !Object.keys(servers).length) throw new TypeError("Expected a non-empty mcpServers map");
-  for (const [name, server] of Object.entries(servers)) {
-    if (!safeServerName(name) || !record(server)) throw new TypeError("Invalid MCP server name or configuration");
-    const { type, command, args, env, url } = server;
-    if (url !== undefined) {
-      if (command !== undefined || args !== undefined || env !== undefined ||
-          (type !== undefined && !["http", "sse", "streamable-http", "remote"].includes(type)) ||
-          typeof url !== "string" || !/^https?:\/\/[^/?#]/i.test(url) || /[\s\\\u0000-\u001f\u007f]/.test(url) ||
-          !URL.canParse(url)) throw new TypeError("Invalid remote MCP server");
-    } else if ((type !== undefined && type !== "stdio") || !safeCommand(command) ||
-        (args !== undefined && (!Array.isArray(args) || args.some(arg => typeof arg !== "string"))) ||
-        (env !== undefined && !validEnvironment(env))) {
-      throw new TypeError("Invalid stdio MCP server");
-    }
+function validateServer(name: string, server: PortableMcpServer) {
+  if (!safeServerName(name) || !record(server)) throw new TypeError("Invalid MCP server name or configuration");
+  const { type, command, args, env, url } = server;
+  if (url !== undefined) {
+    if (command !== undefined || args !== undefined || env !== undefined ||
+        (type !== undefined && !["http", "sse", "streamable-http", "remote"].includes(type)) ||
+        typeof url !== "string" || !/^https?:\/\/[^/?#]/i.test(url) || /[\s\\\u0000-\u001f\u007f]/.test(url) ||
+        !URL.canParse(url)) throw new TypeError("Invalid remote MCP server");
+  } else if ((type !== undefined && type !== "stdio") || !safeCommand(command) ||
+      (args !== undefined && (!Array.isArray(args) || args.some(arg => typeof arg !== "string"))) ||
+      (env !== undefined && !validEnvironment(env))) {
+    throw new TypeError("Invalid stdio MCP server");
   }
 }
 
-function compileServer({ type, command, args, env, url }: PortableMcpServer, target: PluginTarget) {
+function validateServers(servers: PortablePluginManifest["mcpServers"]) {
+  if (!record(servers) || !Object.keys(servers).length) throw new TypeError("Expected a non-empty mcpServers map");
+  for (const [name, server] of Object.entries(servers)) validateServer(name, server);
+}
+
+function compileServer(
+  { type, command, args, env, url }: PortableMcpServer, target: StandaloneMcpConfig["target"],
+) {
   if (target === "opencode") {
     return command === undefined ? { type: "remote", url, enabled: true } : {
       type: "local", command: [command, ...(args ?? [])], enabled: true, environment: env,
@@ -56,6 +61,50 @@ function compileServer({ type, command, args, env, url }: PortableMcpServer, tar
   if (url !== undefined) return { type, url };
   // Codex 0.178 rejects the stdio transport discriminator in .mcp.json.
   return { type: target === "codex" ? undefined : type, command, args, env };
+}
+
+function prettyJson(data: unknown) {
+  return JSON.stringify(data, null, 2) + "\n";
+}
+
+function tomlString(value: string) {
+  // TOML escapes must represent Unicode scalar values. JSON also leaves DEL unescaped.
+  if (/[\ud800-\udfff]/u.test(value)) throw new TypeError("Invalid Unicode in TOML string");
+  return JSON.stringify(value).replace(/[\u007f-\u009f]/g, c => "\\u00" + c.charCodeAt(0).toString(16));
+}
+
+function tomlKey(key: string) {
+  return /^[\w-]+$/.test(key) ? key : tomlString(key);
+}
+
+function codexToml(name: string, { command, args, env, url }: PortableMcpServer) {
+  const table = "mcp_servers." + tomlKey(name);
+  const lines = ["[" + table + "]"];
+  if (url !== undefined) {
+    lines.push("url = " + tomlString(url));
+  } else {
+    lines.push("command = " + tomlString(command));
+    if (args) lines.push("args = [" + args.map(tomlString).join(", ") + "]");
+    if (env) {
+      lines.push("", "[" + table + ".env]");
+      for (const [key, value] of Object.entries(env)) lines.push(tomlKey(key) + " = " + tomlString(value));
+    }
+  }
+  return lines.join("\n") + "\n";
+}
+
+export function formatStandaloneMcpConfig(
+  serverName: string, server: PortableMcpServer, target: StandaloneMcpConfig["target"],
+): StandaloneMcpConfig {
+  if (target !== "generic" && !targets.includes(target)) throw new TypeError("Unsupported plugin target");
+  const data = snapshot(server);
+  validateServer(serverName, data);
+  // Bundle compilation checks argument paths in the plugin doctor.
+  if (data.args && !data.args.every(safeArgument)) throw new TypeError("Unsafe MCP server argument");
+  if (target === "codex") return { target, format: "toml", content: codexToml(serverName, data) };
+  const servers = { [serverName]: compileServer(data, target) };
+  const content = prettyJson(target === "opencode" ? { mcp: servers } : { mcpServers: servers });
+  return { target, format: "json", content };
 }
 
 function relative(path: string): string {
@@ -99,7 +148,7 @@ function render({ manifest, diagnostics, marketplace }: ReturnType<typeof prepar
   const files: Record<string, string> = {};
   function emit(path: string, data: unknown) {
     if (!safePath(path)) throw new TypeError("Unsafe virtual file path");
-    files[path] = JSON.stringify(data, null, 2) + "\n";
+    files[path] = prettyJson(data);
   }
   const servers = Object.fromEntries(Object.entries(manifest.mcpServers)
     .map(([key, server]) => [key, compileServer(server, target)]));

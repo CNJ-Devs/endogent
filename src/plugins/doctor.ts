@@ -34,7 +34,7 @@ export function safeCommand(command: unknown): command is string {
   return typeof command === "string" && !!command.trim() && !controls.test(command) && !traversal.test(command);
 }
 
-function safeArgument(value: unknown): value is string {
+export function safeArgument(value: unknown): value is string {
   // A bare filename can be a path even without a slash or a drive prefix.
   return typeof value === "string" && !controls.test(value) && !traversal.test(value.replace(/^--?[\w-]+=/, ""));
 }
