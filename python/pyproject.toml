@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "endogent"
+version = "0.1.0"
+description = "Headless MCP server, host profiles and portable plugin compilation"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = []
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/endogent"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/endogent", "hatch_build.py"]
+
+[tool.hatch.build.hooks.custom]
