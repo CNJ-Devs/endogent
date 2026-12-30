@@ -1,9 +1,15 @@
-import type { AppCsp, CspDirective, ResourceUri } from "../contracts/index.js";
+import type { AppCsp, CspDirective, Metadata, ResourceUri } from "../contracts/index.js";
 import { record } from "./shared.js";
 
 export interface SurfaceMetaOptions {
   resourceUri: ResourceUri;
   csp?: AppCsp;
+  scrollable?: boolean;
+  prefersBorder?: boolean;
+}
+
+export function isDomainName(host: string) {
+  return host.split(".").every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label));
 }
 
 function bareOrigin(value: string) {
@@ -11,8 +17,7 @@ function bareOrigin(value: string) {
   const match = /^(?:https?|wss?):\/\/([a-z0-9.-]+|\[[a-f0-9:]+\])(?::\d{1,5})?$/i.exec(value);
   if (!match || match[0] !== value || !URL.canParse(value)) return false;
   const host = match[1]!;
-  return host.startsWith("[") || host.split(".").every(label =>
-    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label));
+  return host.startsWith("[") || isDomainName(host);
 }
 
 const directives: readonly CspDirective[] = ["connectDomains", "resourceDomains", "frameDomains", "baseUriDomains"];
@@ -39,18 +44,40 @@ function validateCsp(input: AppCsp, allowBlob: boolean): AppCsp {
   return csp;
 }
 
-export function surfaceMeta({ resourceUri, csp }: SurfaceMetaOptions, allowBlob = false) {
+export function surfaceMeta({ resourceUri, csp, scrollable, prefersBorder }: SurfaceMetaOptions, allowBlob = false) {
   if (!resourceUri.startsWith("ui://") || !new URL(resourceUri).host) {
     throw new TypeError("Expected a ui:// resource");
   }
-  return { ui: { resourceUri, ...(csp !== undefined && { csp: validateCsp(csp, allowBlob) }) } };
+  if ((scrollable !== undefined && typeof scrollable !== "boolean") ||
+      (prefersBorder !== undefined && typeof prefersBorder !== "boolean")) {
+    throw new TypeError("Expected boolean UI hints");
+  }
+  return {
+    ui: {
+      resourceUri,
+      ...(csp !== undefined && { csp: validateCsp(csp, allowBlob) }),
+      ...(scrollable !== undefined && { scrollable }),
+      ...(prefersBorder !== undefined && { prefersBorder }),
+    },
+  };
 }
 
-export function surfaceEntrypoints<T extends string>(values: readonly T[], supported: readonly T[]): T[] {
+export function surfaceEntrypoints<T extends { type: string }>(
+  values: readonly unknown[], normalize: (entry: Metadata) => T,
+): T[] {
   if (!Array.isArray(values) || !values.length) {
     throw new RangeError("Expected supported surface entrypoints");
   }
-  const entries = [...new Set<T>(values)];
-  if (entries.some(value => !supported.includes(value))) throw new RangeError("Unsupported surface entrypoint");
-  return entries;
+  const entries = new Map<string, T>();
+  for (const value of values) {
+    const entry = typeof value === "string" ? { type: value } : value;
+    if (!record(entry)) throw new TypeError("Expected a surface entrypoint");
+    const normalized = normalize(entry);
+    if (Object.keys(entry).some(key => !Object.hasOwn(normalized, key))) {
+      throw new TypeError("Unsupported option for surface entrypoint");
+    }
+    // De-duplicate equivalent shorthand and objects without losing distinct sets of options.
+    entries.set(JSON.stringify(normalized), normalized);
+  }
+  return [...entries.values()];
 }
