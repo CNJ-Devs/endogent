@@ -1,0 +1,38 @@
+name: Verify Python
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions: { contents: read }
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: npm ci
+      - run: npm run build
+      - run: python3 -m unittest discover -s python/tests -v
+      - run: python3 -m pip install ./python
+      - name: Check the installed package away from the checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          python3 -I - <<'PY'
+          from endogent import bridge, contracts, server
+          for name in ("mcp", "host", "surface"):
+              assert contracts.load_schema(name) and contracts.load_fixture(name)
+          assert "createEndogentClient" in bridge.load_browser_bridge()
+          assert server.create_protocol_resolver()(contracts.load_fixture("mcp")["discover"])
+          PY
