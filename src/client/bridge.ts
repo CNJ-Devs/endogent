@@ -3,7 +3,7 @@ import { isVersion, type CallToolOptions } from "../contracts/version.js";
 import { normalizeSize, type ViewSize } from "./lifecycle.js";
 import {
   checkVersionConflict, DispatchError, loopbackTransport, postMessageTransport, record, RpcError,
-  type LoopbackClientOptions, type PostMessageOptions,
+  type HostRequestHandler, type LoopbackClientOptions, type PostMessageOptions,
 } from "./transport.js";
 
 const UI_VERSION = "2026-01-26";
@@ -23,6 +23,7 @@ function blocks(content: Content) {
 /** Choose one channel per session. Calls never replay on a different transport. */
 export function createEndogentClient(options: EndogentClientOptions) {
   const listeners = new Map<string, Set<Listener>>();
+  const handlers = new Map<string, HostRequestHandler>();
   const keys = new Set<string>();
   let hostCapabilities: Metadata | undefined;
   let context: Metadata | undefined;
@@ -39,7 +40,7 @@ export function createEndogentClient(options: EndogentClientOptions) {
     listeners.get(method)?.forEach(listener => listener(contextChanged ? structuredClone(params) : params));
   }
 
-  const rpc = options.transport === "postMessage" ? postMessageTransport(options, receive) : undefined;
+  const rpc = options.transport === "postMessage" ? postMessageTransport(options, receive, handlers) : undefined;
   const http = options.transport === "loopback" ? loopbackTransport(options) : undefined;
 
   function subscribe(event: string, listener: Listener) {
@@ -152,6 +153,15 @@ export function createEndogentClient(options: EndogentClientOptions) {
       await ensureInitialized();
       rpc?.notify("ui/notifications/size-changed", dimensions);
     },
+    /** The latest registration replaces any previous handler, including the default ping response. */
+    onHostRequest(method: string, handler: HostRequestHandler) {
+      if (closed) throw new Error("Client closed");
+      const registered: HostRequestHandler = params => handler(params);
+      handlers.set(method, registered);
+      return () => {
+        if (handlers.get(method) === registered) handlers.delete(method);
+      };
+    },
     onHostContext: (listener: Listener) => subscribe("host-context-changed", listener),
     onToolInput: (listener: Listener) => subscribe("tool-input", listener),
     onToolResult: (listener: Listener) => subscribe("tool-result", listener),
@@ -160,6 +170,7 @@ export function createEndogentClient(options: EndogentClientOptions) {
       closed = true;
       rpc?.close();
       listeners.clear();
+      handlers.clear();
       keys.clear();
     },
   };

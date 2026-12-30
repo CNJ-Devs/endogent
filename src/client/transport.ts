@@ -3,6 +3,7 @@ import { isLoopbackHost, TOOL_PATH, WORKSPACE_HEADER } from "../contracts/loopba
 import { isVersion, VersionConflictError } from "../contracts/version.js";
 
 type MessageListener = (event: { origin: string; source: unknown; data: unknown }) => void;
+export type HostRequestHandler = (params: Metadata) => Metadata | Promise<Metadata>;
 
 export interface PostMessageOptions {
   transport: "postMessage";
@@ -91,9 +92,26 @@ function isConcreteOrigin(origin: string) {
   }
 }
 
+type HostRequest = { method: string; id: string | number; params?: Metadata };
+const requestKeys = new Set<PropertyKey>(["jsonrpc", "method", "id", "params"]);
+
+function plainRecord(value: unknown): value is Metadata {
+  if (!record(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function isHostRequest(data: Metadata): data is HostRequest {
+  return plainRecord(data) && typeof data.method === "string" &&
+    (typeof data.id === "string" || Number.isSafeInteger(data.id)) &&
+    (!("params" in data) || plainRecord(data.params)) &&
+    Reflect.ownKeys(data).every(key => requestKeys.has(key));
+}
+
 export function postMessageTransport(
   { view, host, targetOrigin = "*", timeoutMs = 30_000 }: PostMessageOptions,
   receive: (method: string, params: Metadata) => void,
+  handlers?: ReadonlyMap<string, HostRequestHandler>,
 ) {
   if (targetOrigin !== "*" && !isConcreteOrigin(targetOrigin)) throw new TypeError("Expected a host origin");
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
@@ -102,10 +120,13 @@ export function postMessageTransport(
   let closed = false;
   const pending = new Map<number, { method: string; finish(response: Metadata | Error): void }>();
   const listen: MessageListener = ({ origin, source, data }) => {
-    if (source !== host || (targetOrigin !== "*" && origin !== targetOrigin)) return;
+    if (closed || source !== host || (targetOrigin !== "*" && origin !== targetOrigin)) return;
     if (!record(data) || data.jsonrpc !== "2.0") return;
     if ("method" in data) {
-      if (targetOrigin !== "*" && !("id" in data) && typeof data.method === "string" && record(data.params)) {
+      if (targetOrigin === "*") return;
+      if ("id" in data) {
+        if (isHostRequest(data)) void reply(data);
+      } else if (typeof data.method === "string" && record(data.params)) {
         receive(data.method, data.params);
       }
       return;
@@ -125,6 +146,26 @@ export function postMessageTransport(
     if (closed) throw new Error("Client closed");
     // Opaque origins can be matched on receipt but cannot be used as postMessage targets.
     host.postMessage({ jsonrpc: "2.0", ...message }, targetOrigin === "null" ? "*" : targetOrigin);
+  }
+
+  async function reply({ method, id, params = {} }: HostRequest) {
+    const handler = handlers?.get(method);
+    let response: Metadata;
+    try {
+      if (handler) response = { result: await handler(params) };
+      else if (method === "ping") response = { result: {} };
+      else response = { error: { code: -32601, message: "Method not found" } };
+    } catch (error) {
+      response = { error: error instanceof RpcError
+        ? { code: error.code, message: error.message, ...(error.data !== undefined && { data: error.data }) }
+        : { code: -32603, message: "Internal error" } };
+    }
+    if (closed) return;
+    try {
+      post({ id, ...response });
+    } catch {
+      // A host-initiated request has no local caller to notify of a failed dispatch.
+    }
   }
 
   return {
