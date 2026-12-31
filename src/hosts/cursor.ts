@@ -3,8 +3,9 @@ import { surfaceMeta, type SurfaceMetaOptions } from "./surface.js";
 
 export type CursorEntrypoint = "ide" | "cli";
 
+// Cursor rebranded to Grok Build; keep both aliases mapped to canonical "cursor" for downstream stability.
 export function isCursorClient(name: string) {
-  return /^cursor(?:ide|cli|agent|vscode)?$/.test(clientKey(name));
+  return /^(?:cursor|grokbuild)(?:ide|cli|tui|agent|vscode)?$/.test(clientKey(name));
 }
 
 export function cursorProfile(entrypoint: CursorEntrypoint, version?: string) {

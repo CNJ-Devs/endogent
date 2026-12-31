@@ -52,6 +52,87 @@ class HostProfiles(unittest.TestCase):
             with self.assertRaises(ValueError):
                 hosts.detect_host({"explicitHost": name})
 
+    def test_grok_build_and_cursor_aliases(self):
+        for name, entrypoint in [
+            ("Cursor", "ide"),
+            ("cursor-ide", "ide"),
+            ("cursor-cli", "cli"),
+            ("cursor-agent", "cli"),
+            ("Cursor-VSCode", "ide"),
+            ("Cursor TUI", "cli"),
+            ("Grok Build", "ide"),
+            ("grok-build", "ide"),
+            ("grok_build", "ide"),
+            ("grok.build", "ide"),
+            ("grokbuild", "ide"),
+            ("Grok Build IDE", "ide"),
+            ("grok-build-vscode", "ide"),
+            ("Grok Build CLI", "cli"),
+            ("Grok Build TUI", "cli"),
+            ("Grok Build Agent", "cli"),
+        ]:
+            with self.subTest(name=name):
+                assert_ts(self, "hosts", "isCursorClient", [name], hosts.is_cursor_client(name))
+                self.assertTrue(hosts.is_cursor_client(name))
+                assert_ts(self, "hosts", "normalizeHostId", [name], hosts.normalize_host_id(name))
+                self.assertEqual(hosts.normalize_host_id(name), "cursor")
+                for hints in ({"clientInfo": {"name": name}}, {"explicitHost": name}):
+                    detected = hosts.detect_host(hints)
+                    assert_ts(self, "hosts", "detectHost", [hints], detected)
+                    self.assertEqual(detected["host"], "cursor")
+                    resolved = hosts.resolve_host_profile({**hints, "capabilities": APPS})
+                    assert_ts(self, "hosts", "resolveHostProfile", [{**hints, "capabilities": APPS}], resolved)
+                    self.assertEqual(resolved, hosts.cursor_profile(entrypoint, "unknown"))
+
+        self.assertFalse(hosts.is_vscode_client("grok-build-vscode"))
+
+        for hints, expected_host, expected_entrypoint in [
+            ({"env": {"GROK_BUILD_TRACE_ID": "trace-1"}}, "cursor", "ide"),
+            ({"env": {"GROK_BUILD_SESSION_ID": "session-1"}}, "cursor", "ide"),
+            ({"env": {"GROK_BUILD_TRACE_ID": "trace-1", "TERM_PROGRAM": "vscode", "VSCODE_PID": "1"}}, "cursor", "ide"),
+            ({"env": {"GROK_BUILD_CLI": "1"}}, "cursor", "cli"),
+            ({"env": {"GROK_BUILD_AGENT": "1"}}, "cursor", "cli"),
+            ({"env": {"GROK_BUILD_TRACE_ID": "trace-1", "GROK_BUILD_CLI": "1"}}, "cursor", "cli"),
+            ({"env": {"GROK_BUILD_SESSION_ID": "session-1", "GROK_BUILD_AGENT": "1"}}, "cursor", "cli"),
+            ({"env": {"TERM_PROGRAM": "vscode", "GROK_BUILD_AGENT": "1", "VSCODE_PID": "1"}}, "cursor", "cli"),
+            ({"env": {"TERM_PROGRAM": "Grok Build", "VSCODE_PID": "1"}}, "cursor", "ide"),
+            ({"env": {"TERM_PROGRAM": "Grok Build CLI", "VSCODE_PID": "1"}}, "cursor", "cli"),
+            ({"env": {"TERM_PROGRAM": "Grok Build TUI", "VSCODE_PID": "1"}}, "cursor", "cli"),
+            ({"env": {"TERM_PROGRAM": "Grok Build Agent", "VSCODE_PID": "1"}}, "cursor", "cli"),
+            ({"clientInfo": {"name": "Grok Build", "version": "3.37.9"}, "env": {"GROK_BUILD_CLI": "1"}}, "cursor", "cli"),
+            ({"clientInfo": {"name": "Grok Build IDE", "version": "3.37.9"}, "env": {"GROK_BUILD_CLI": "1"}}, "cursor", "ide"),
+            ({"explicitHost": "Grok Build", "clientInfo": {"name": "Grok Build TUI", "version": "3.37.9"}}, "cursor", "cli"),
+            ({"explicitHost": "cursor", "clientInfo": {"name": "Grok Build Agent", "version": "3.37.9"}}, "cursor", "cli"),
+            ({"env": {"GROK_BUILD_API_KEY": "xai-key"}}, "universal", "embedded"),
+            ({"env": {"CURSOR_API_KEY": "cursor-key"}}, "universal", "embedded"),
+            ({"env": {"GROK_BUILD_API_KEY": "xai-key", "VSCODE_PID": "1"}}, "vscode", "ide"),
+        ]:
+            with self.subTest(hints=hints):
+                detected = hosts.detect_host(hints)
+                assert_ts(self, "hosts", "detectHost", [hints], detected)
+                self.assertEqual(detected["host"], expected_host)
+                if expected_host == "universal":
+                    self.assertEqual(detected["source"], "fallback")
+                resolved_hints = {**hints, "capabilities": APPS}
+                resolved = hosts.resolve_host_profile(resolved_hints)
+                assert_ts(self, "hosts", "resolveHostProfile", [resolved_hints], resolved)
+                self.assertEqual(resolved["host"], expected_host)
+                self.assertEqual(resolved["entrypoint"], expected_entrypoint)
+
+        for name in ("grok", "grok-chat", "my-grok-tool", "my-grok-build", "grok-build-proxy", "grokbuilder", "grok-code"):
+            with self.subTest(unrelated=name):
+                assert_ts(self, "hosts", "isCursorClient", [name], hosts.is_cursor_client(name))
+                self.assertFalse(hosts.is_cursor_client(name))
+                self.assertIsNone(hosts.normalize_host_id(name))
+                detected = hosts.detect_host({"clientInfo": {"name": name}})
+                assert_ts(self, "hosts", "detectHost", [{"clientInfo": {"name": name}}], detected)
+                self.assertEqual(detected, {"host": "universal", "source": "fallback"})
+                with self.assertRaises(ValueError):
+                    hosts.detect_host({"explicitHost": name})
+
+        with patch.dict("os.environ", GROK_BUILD_TRACE_ID="ambient-trace", GROK_BUILD_API_KEY="ambient-key"):
+            self.assertEqual(hosts.detect_host(), {"host": "universal", "source": "fallback"})
+
     def test_version_override_and_independent_operation_denials(self):
         override = {**hosts.vscode_profile("ide", "1"), "features": {"embedded": False, "openLink": False}}
         rows = [hosts.vscode_profile("ide"), override]

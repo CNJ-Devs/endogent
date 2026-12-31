@@ -12,7 +12,8 @@ _ALIASES = {
     "antigravity": r"(?:google)?antigravity(?:ide|cli)?",
     "codex": r"(?:openai)?(?:codex(?:desktop|cli(?:rs)?|vscode)?|chatgpt(?:web|desktop)?)",
     "claude": r"(?:anthropic)?claude(?:ai|code|desktop|cli)?",
-    "cursor": r"cursor(?:ide|cli|agent|vscode)?",
+    # Cursor rebranded to Grok Build; keep both aliases mapped to canonical "cursor".
+    "cursor": r"(?:cursor|grokbuild)(?:ide|cli|tui|agent|vscode)?",
     "opencode": r"opencode(?:ai|ide|cli|desktop)?",
     "vscode": r"(?:vscode|visualstudiocode)(?:insiders|cli)?|githubcopilot(?:chat|cli)?",
     "universal": r"universal",
@@ -21,7 +22,9 @@ _ENV_HINTS = {
     "antigravity": ("ANTIGRAVITY", "ANTIGRAVITY_CLI"),
     "codex": ("CODEX_THREAD_ID", "CODEX_CLI", "CODEX_SANDBOX"),
     "claude": ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"),
-    "cursor": ("CURSOR_TRACE_ID", "CURSOR_AGENT", "CURSOR_CLI"),
+    # Match active session signals only; static credentials like GROK_BUILD_API_KEY can exist in unrelated shells.
+    "cursor": ("CURSOR_TRACE_ID", "CURSOR_AGENT", "CURSOR_CLI",
+               "GROK_BUILD_TRACE_ID", "GROK_BUILD_AGENT", "GROK_BUILD_CLI", "GROK_BUILD_SESSION_ID"),
     "opencode": ("OPENCODE", "OPENCODE_CLI", "OPENCODE_CLIENT"),
     "vscode": ("VSCODE_CLI",),
 }
@@ -166,13 +169,13 @@ def _default_entrypoint(host: str, hints: dict) -> str:
         key = _client_key(name)
         if key == host:
             continue
-        if key.endswith(("cli", "clirs", "claudecode", "cursoragent")):
+        if key.endswith(("cli", "clirs", "tui", "claudecode", "cursoragent", "grokbuildagent")):
             return "cli"
         if key.endswith(("ide", "desktop", "vscode", "chatgpt", "chatgptweb")):
             return primary
     if (env.get(host.upper() + "_CLI")
             or (host == "claude" and (env.get("CLAUDECODE") or env.get("CLAUDE_CODE_ENTRYPOINT") == "cli"))
-            or (host == "cursor" and env.get("CURSOR_AGENT"))
+            or (host == "cursor" and (env.get("CURSOR_AGENT") or env.get("GROK_BUILD_CLI") or env.get("GROK_BUILD_AGENT")))
             or (host == "opencode" and env.get("OPENCODE_CLIENT") == "cli")):
         return "cli"
     return primary
