@@ -118,7 +118,11 @@ describe("host signals and negotiated capabilities", () => {
     [" OpenAI.ChatGPT_Web ", "codex", "thread"], ["OpenAI ChatGPT Desktop", "codex", "thread"],
     ["Claude Desktop", "claude", "desktop"], ["claude-code", "claude", "cli"], ["claude-ai", "claude", "desktop"],
     ["local-agent-mode-marshai", "claude", "desktop"], ["local-agent-mode-visel", "claude", "desktop"],
-    ["Cursor IDE", "cursor", "ide"], ["cursor-agent", "cursor", "cli"],
+    ["Cursor", "cursor", "ide"], ["Cursor IDE", "cursor", "ide"],
+    ["cursor-cli", "cursor", "cli"], ["cursor-agent", "cursor", "cli"], ["Cursor-VSCode", "cursor", "ide"],
+    ["Grok Build", "cursor", "ide"], ["grok-build", "cursor", "ide"], ["grokbuild", "cursor", "ide"],
+    ["Grok Build IDE", "cursor", "ide"], ["grok-build-vscode", "cursor", "ide"],
+    ["Grok Build CLI", "cursor", "cli"], ["Grok Build TUI", "cursor", "cli"], ["Grok Build Agent", "cursor", "cli"],
     ["OpenCode.AI", "opencode", "ide"], ["open_code_cli", "opencode", "cli"],
     ["VS Code", "vscode", "ide"], ["vscode-insiders", "vscode", "ide"],
     ["Visual Studio Code", "vscode", "ide"], ["Visual Studio Code - Insiders", "vscode", "ide"],
@@ -173,6 +177,82 @@ describe("host signals and negotiated capabilities", () => {
     }
     expect(detectHost({ env: { TERM_PROGRAM: "ChatGPT Web" } })).toEqual({ host: "codex", source: "host" });
     expect(detectHost({ explicitHost: "cursor", clientInfo: { name: "chatgpt" } }).host).toBe("cursor");
+  });
+
+  it("recognizes Grok Build aliases and active session signals without matching static API keys or unrelated grok tools", () => {
+    for (const name of [
+      "Cursor", "cursor-ide", "cursor-cli", "cursor-agent", "Cursor-VSCode", "Cursor TUI",
+      "Grok Build", "grok-build", "grok_build", "grok.build", "grokbuild",
+      "Grok Build IDE", "Grok Build CLI", "Grok Build TUI", "Grok Build Agent", "grok-build-vscode",
+    ]) {
+      expect(isCursorClient(name)).toBe(true);
+      expect(normalizeHostId(name)).toBe("cursor");
+      expect(detectHost({ clientInfo: { name } })).toEqual({ host: "cursor", source: "host" });
+    }
+    expect(isVSCodeClient("grok-build-vscode")).toBe(false);
+
+    for (const name of [
+      "grok", "grok-chat", "my-grok-tool", "my-grok-build", "grok-build-proxy", "grokbuilder", "grok-code",
+    ]) {
+      expect(isCursorClient(name)).toBe(false);
+      expect(normalizeHostId(name)).toBeUndefined();
+      expect(detectHost({ clientInfo: { name } })).toEqual({ host: "universal", source: "fallback" });
+      expect(() => detectHost({ explicitHost: name })).toThrow(RangeError);
+    }
+
+    for (const env of [{ GROK_BUILD_TRACE_ID: "trace-1" }, { GROK_BUILD_SESSION_ID: "session-1" }]) {
+      expect(detectHost({ env })).toEqual({ host: "cursor", source: "host" });
+      expect(resolveHostProfile({ env, capabilities: apps })).toEqual(cursorProfile("ide", "unknown"));
+      expect(detectHost({ env: { ...env, TERM_PROGRAM: "vscode", VSCODE_PID: "1" } })).toEqual({
+        host: "cursor", source: "host",
+      });
+    }
+
+    for (const env of [
+      { GROK_BUILD_CLI: "1" }, { GROK_BUILD_AGENT: "1" },
+      { GROK_BUILD_TRACE_ID: "trace-1", GROK_BUILD_CLI: "1" },
+      { GROK_BUILD_SESSION_ID: "session-1", GROK_BUILD_AGENT: "1" },
+      { TERM_PROGRAM: "vscode", GROK_BUILD_AGENT: "1", VSCODE_PID: "1" },
+    ]) {
+      expect(detectHost({ env })).toEqual({ host: "cursor", source: "host" });
+      expect(resolveHostProfile({ env, capabilities: apps })).toEqual(cursorProfile("cli", "unknown"));
+    }
+
+    expect(resolveHostProfile({ env: { TERM_PROGRAM: "Grok Build", VSCODE_PID: "1" }, capabilities: apps }))
+      .toEqual(cursorProfile("ide", "unknown"));
+    for (const term of ["Grok Build CLI", "Grok Build TUI", "Grok Build Agent"]) {
+      expect(resolveHostProfile({ env: { TERM_PROGRAM: term, VSCODE_PID: "1" }, capabilities: apps }))
+        .toEqual(cursorProfile("cli", "unknown"));
+    }
+
+    expect(resolveHostProfile({
+      clientInfo: { name: "Grok Build", version: "3.37.9" }, env: { GROK_BUILD_TRACE_ID: "trace-1" }, capabilities: apps,
+    })).toEqual(cursorProfile("ide", "3.37.9"));
+    expect(resolveHostProfile({
+      clientInfo: { name: "Grok Build", version: "3.37.9" }, env: { GROK_BUILD_CLI: "1" }, capabilities: apps,
+    })).toEqual(cursorProfile("cli", "3.37.9"));
+    expect(resolveHostProfile({
+      clientInfo: { name: "Grok Build IDE", version: "3.37.9" }, env: { GROK_BUILD_CLI: "1" }, capabilities: apps,
+    })).toEqual(cursorProfile("ide", "3.37.9"));
+    expect(resolveHostProfile({
+      explicitHost: "Grok Build", clientInfo: { name: "Grok Build TUI", version: "3.37.9" }, capabilities: apps,
+    })).toEqual(cursorProfile("cli", "3.37.9"));
+    expect(resolveHostProfile({
+      explicitHost: "cursor", clientInfo: { name: "Grok Build Agent", version: "3.37.9" }, capabilities: apps,
+    })).toEqual(cursorProfile("cli", "3.37.9"));
+
+    for (const env of [{ GROK_BUILD_API_KEY: "xai-key" }, { CURSOR_API_KEY: "cursor-key" }]) {
+      expect(detectHost({ env })).toEqual({ host: "universal", source: "fallback" });
+      expect(resolveHostProfile({ env, capabilities: apps })).toMatchObject({ host: "universal", entrypoint: "embedded" });
+      expect(detectHost({ env: { ...env, VSCODE_PID: "1" } })).toEqual({ host: "vscode", source: "host" });
+    }
+    vi.stubEnv("GROK_BUILD_TRACE_ID", "ambient-trace");
+    vi.stubEnv("GROK_BUILD_API_KEY", "ambient-key");
+    try {
+      expect(detectHost()).toEqual({ host: "universal", source: "fallback" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("uses bounded adapter identifiers and only the environment supplied by the caller", () => {

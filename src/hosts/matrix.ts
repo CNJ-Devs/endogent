@@ -42,7 +42,11 @@ function environmentHost(env: HostHints["env"]): HostId | undefined {
   if (env.ANTIGRAVITY || env.ANTIGRAVITY_CLI) return "antigravity";
   if (env.CODEX_THREAD_ID || env.CODEX_CLI || env.CODEX_SANDBOX) return "codex";
   if (env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT) return "claude";
-  if (env.CURSOR_TRACE_ID || env.CURSOR_AGENT || env.CURSOR_CLI) return "cursor";
+  // Match active session signals only; static credentials like GROK_BUILD_API_KEY can exist in unrelated shells.
+  if (env.CURSOR_TRACE_ID || env.CURSOR_AGENT || env.CURSOR_CLI ||
+      env.GROK_BUILD_TRACE_ID || env.GROK_BUILD_AGENT || env.GROK_BUILD_CLI || env.GROK_BUILD_SESSION_ID) {
+    return "cursor";
+  }
   if (env.OPENCODE || env.OPENCODE_CLI || env.OPENCODE_CLIENT) return "opencode";
   if (env.VSCODE_CLI) return "vscode";
   return normalizeHostId(env.TERM_PROGRAM ?? "") ?? (env.VSCODE_PID || env.VSCODE_IPC_HOOK_CLI ? "vscode" : undefined);
@@ -92,12 +96,13 @@ function defaultEntrypoint(host: HostId, { explicitHost, clientInfo, env }: Host
     if (isClaudeDesktopAgent(name)) return "desktop";
     const key = clientKey(name);
     if (key === host) continue;
-    if (/(?:cli(?:rs)?|claudecode|cursoragent)$/.test(key)) return "cli";
+    if (/(?:cli(?:rs)?|tui|claudecode|(?:cursor|grokbuild)agent)$/.test(key)) return "cli";
     if (/(?:ide|desktop|vscode|chatgpt(?:web)?)$/.test(key)) return primary;
   }
   if (env?.[host.toUpperCase() + "_CLI"] ||
       (host === "claude" && (env?.CLAUDECODE || env?.CLAUDE_CODE_ENTRYPOINT === "cli")) ||
-      (host === "cursor" && env?.CURSOR_AGENT) || (host === "opencode" && env?.OPENCODE_CLIENT === "cli")) return "cli";
+      (host === "cursor" && (env?.CURSOR_AGENT || env?.GROK_BUILD_CLI || env?.GROK_BUILD_AGENT)) ||
+      (host === "opencode" && env?.OPENCODE_CLIENT === "cli")) return "cli";
   return primary;
 }
 
