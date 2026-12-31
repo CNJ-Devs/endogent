@@ -4,7 +4,7 @@ Keep the runtime headless. It carries public protocols from a host into an embed
 
 Keep the portable `contracts` and browser `client` layers free of external packages and Node.js built-ins. In higher layers, keep runtime dependencies to a strict minimum, use only pure libraries and justify each one. Never pull in UI frameworks, databases or host-specific stacks.
 
-Treat host identity, capabilities and visibility as presentation and routing signals only. Enforce authorization on the server. Require affirmative consent for protected actions and keep protocol stdout free of diagnostics. Keep rendering and asset loading out of the server import graph.
+Treat host identity, capabilities and visibility as presentation and routing signals only. Enforce authorization on the server. Require affirmative consent for protected actions and keep protocol stdout free of diagnostics. Keep rendering and asset loading out of the server import graph. Detect hosts and entrypoints solely from explicit declarations, client identities, and active session signals — never treat static credential variables (such as API keys) as host-presence indicators.
 
 ## Documentation & Governance Rules (`ofidd`)
 
