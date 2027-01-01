@@ -1389,6 +1389,10 @@
   "typescript": {
     "subpaths": {
       "./client": {
+        "conditions": [
+          "import",
+          "types"
+        ],
         "exports": {
           "AutoResizeOptions": {
             "hasValue": false,
@@ -1416,11 +1420,13 @@
                         "type": "() => void"
                       }
                     ],
-                    "returnType": "() => void"
+                    "returnType": "() => void",
+                    "typeParams": []
                   }
                 ]
               }
-            }
+            },
+            "typeParams": []
           },
           "CallToolOptions": {
             "hasValue": false,
@@ -1430,11 +1436,13 @@
                 "optional": true,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "Content": {
             "hasValue": false,
             "kind": "type",
+            "typeParams": [],
             "union": [
               {
                 "kind": "type",
@@ -1449,12 +1457,15 @@
           "DeepLinkError": {
             "constructors": [
               {
+                "access": "public",
                 "maxArgs": 0,
                 "minArgs": 0,
-                "params": []
+                "params": [],
+                "typeParams": []
               }
             ],
             "hasValue": true,
+            "isAbstract": false,
             "kind": "class",
             "methods": {},
             "properties": {
@@ -1495,7 +1506,8 @@
                         "type": "Function"
                       }
                     ],
-                    "returnType": "void"
+                    "returnType": "void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -1518,7 +1530,8 @@
                         "type": "CallSite[]"
                       }
                     ],
-                    "returnType": "any"
+                    "returnType": "any",
+                    "typeParams": []
                   }
                 ]
               }
@@ -1528,7 +1541,8 @@
                 "optional": false,
                 "type": "number"
               }
-            }
+            },
+            "typeParams": []
           },
           "DeepLinkState": {
             "hasValue": false,
@@ -1546,15 +1560,26 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "DisplayMode": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "fullscreen",
-              "inline",
-              "pip"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"fullscreen\""
+              },
+              {
+                "kind": "type",
+                "type": "\"inline\""
+              },
+              {
+                "kind": "type",
+                "type": "\"pip\""
+              }
             ]
           },
           "EndogentClient": {
@@ -1585,7 +1610,8 @@
                         "type": "CallToolOptions"
                       }
                     ],
-                    "returnType": "Promise<unknown>"
+                    "returnType": "Promise<unknown>",
+                    "typeParams": []
                   }
                 ]
               },
@@ -1597,7 +1623,8 @@
                     "maxArgs": 0,
                     "minArgs": 0,
                     "params": [],
-                    "returnType": "void"
+                    "returnType": "void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -1609,7 +1636,8 @@
                     "maxArgs": 0,
                     "minArgs": 0,
                     "params": [],
-                    "returnType": "Readonly<Record<string, unknown>> | undefined"
+                    "returnType": "Readonly<Record<string, unknown>> | undefined",
+                    "typeParams": []
                   }
                 ]
               },
@@ -1621,7 +1649,8 @@
                     "maxArgs": 0,
                     "minArgs": 0,
                     "params": [],
-                    "returnType": "Readonly<Record<string, unknown>> | undefined"
+                    "returnType": "Readonly<Record<string, unknown>> | undefined",
+                    "typeParams": []
                   }
                 ]
               },
@@ -1633,7 +1662,8 @@
                     "maxArgs": 0,
                     "minArgs": 0,
                     "params": [],
-                    "returnType": "Promise<Readonly<Record<string, unknown>>>"
+                    "returnType": "Promise<Readonly<Record<string, unknown>>>",
+                    "typeParams": []
                   }
                 ]
               },
@@ -1651,7 +1681,8 @@
                         "type": "ViewSize | number"
                       }
                     ],
-                    "returnType": "Promise<void>"
+                    "returnType": "Promise<void>",
+                    "typeParams": []
                   }
                 ]
               },
@@ -1669,7 +1700,8 @@
                         "type": "Listener"
                       }
                     ],
-                    "returnType": "() => void"
+                    "returnType": "() => void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -1692,7 +1724,8 @@
                         "type": "HostRequestHandler"
                       }
                     ],
-                    "returnType": "() => void"
+                    "returnType": "() => void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -1710,7 +1743,8 @@
                         "type": "Listener"
                       }
                     ],
-                    "returnType": "() => void"
+                    "returnType": "() => void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -1728,7 +1762,8 @@
                         "type": "Listener"
                       }
                     ],
-                    "returnType": "() => void"
+                    "returnType": "() => void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -1746,7 +1781,8 @@
                         "type": "Listener"
                       }
                     ],
-                    "returnType": "() => void"
+                    "returnType": "() => void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -1764,7 +1800,8 @@
                         "type": "string"
                       }
                     ],
-                    "returnType": "Promise<Readonly<Record<string, unknown>>>"
+                    "returnType": "Promise<Readonly<Record<string, unknown>>>",
+                    "typeParams": []
                   }
                 ]
               },
@@ -1782,7 +1819,8 @@
                         "type": "DisplayMode"
                       }
                     ],
-                    "returnType": "Promise<Readonly<Record<string, unknown>>>"
+                    "returnType": "Promise<Readonly<Record<string, unknown>>>",
+                    "typeParams": []
                   }
                 ]
               },
@@ -1805,7 +1843,8 @@
                         "type": "{ idempotencyKey: string; }"
                       }
                     ],
-                    "returnType": "Promise<MessageDelivery>"
+                    "returnType": "Promise<MessageDelivery>",
+                    "typeParams": []
                   }
                 ]
               },
@@ -1823,15 +1862,18 @@
                         "type": "Content"
                       }
                     ],
-                    "returnType": "Promise<Readonly<Record<string, unknown>>>"
+                    "returnType": "Promise<Readonly<Record<string, unknown>>>",
+                    "typeParams": []
                   }
                 ]
               }
-            }
+            },
+            "typeParams": []
           },
           "EndogentClientOptions": {
             "hasValue": false,
             "kind": "type",
+            "typeParams": [],
             "union": [
               {
                 "kind": "object",
@@ -1892,7 +1934,8 @@
                             "type": "{ method: \"POST\"; headers: Record<string, string>; body: string; redirect: \"error\"; mode: \"same-origin\"; }"
                           }
                         ],
-                        "returnType": "Promise<{ status: number; json(): Promise<unknown>; }>"
+                        "returnType": "Promise<{ status: number; json(): Promise<unknown>; }>",
+                        "typeParams": []
                       }
                     ]
                   },
@@ -1923,9 +1966,11 @@
                     "type": "Readonly<Record<string, unknown>>"
                   }
                 ],
-                "returnType": "Promise<Readonly<Record<string, unknown>>> | Readonly<Record<string, unknown>>"
+                "returnType": "Promise<Readonly<Record<string, unknown>>> | Readonly<Record<string, unknown>>",
+                "typeParams": []
               }
-            ]
+            ],
+            "typeParams": []
           },
           "LoopbackClientOptions": {
             "hasValue": false,
@@ -1954,7 +1999,8 @@
                         "type": "{ method: \"POST\"; headers: Record<string, string>; body: string; redirect: \"error\"; mode: \"same-origin\"; }"
                       }
                     ],
-                    "returnType": "Promise<{ status: number; json(): Promise<unknown>; }>"
+                    "returnType": "Promise<{ status: number; json(): Promise<unknown>; }>",
+                    "typeParams": []
                   }
                 ]
               },
@@ -1966,11 +2012,13 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "LoopbackError": {
             "constructors": [
               {
+                "access": "public",
                 "maxArgs": 1,
                 "minArgs": 1,
                 "params": [
@@ -1979,10 +2027,12 @@
                     "rest": false,
                     "type": "number"
                   }
-                ]
+                ],
+                "typeParams": []
               }
             ],
             "hasValue": true,
+            "isAbstract": false,
             "kind": "class",
             "methods": {},
             "properties": {
@@ -2027,7 +2077,8 @@
                         "type": "Function"
                       }
                     ],
-                    "returnType": "void"
+                    "returnType": "void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -2050,7 +2101,8 @@
                         "type": "CallSite[]"
                       }
                     ],
-                    "returnType": "any"
+                    "returnType": "any",
+                    "typeParams": []
                   }
                 ]
               }
@@ -2060,11 +2112,13 @@
                 "optional": false,
                 "type": "number"
               }
-            }
+            },
+            "typeParams": []
           },
           "MessageDelivery": {
             "hasValue": false,
             "kind": "type",
+            "typeParams": [],
             "union": [
               {
                 "kind": "object",
@@ -2122,11 +2176,13 @@
                 "optional": false,
                 "type": "{ addEventListener(type: \"message\", listener: MessageListener): void; removeEventListener(type: \"message\", listener: MessageListener): void; }"
               }
-            }
+            },
+            "typeParams": []
           },
           "RpcError": {
             "constructors": [
               {
+                "access": "public",
                 "maxArgs": 3,
                 "minArgs": 2,
                 "params": [
@@ -2145,10 +2201,12 @@
                     "rest": false,
                     "type": "unknown"
                   }
-                ]
+                ],
+                "typeParams": []
               }
             ],
             "hasValue": true,
+            "isAbstract": false,
             "kind": "class",
             "methods": {},
             "properties": {
@@ -2197,7 +2255,8 @@
                         "type": "Function"
                       }
                     ],
-                    "returnType": "void"
+                    "returnType": "void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -2220,7 +2279,8 @@
                         "type": "CallSite[]"
                       }
                     ],
-                    "returnType": "any"
+                    "returnType": "any",
+                    "typeParams": []
                   }
                 ]
               }
@@ -2230,11 +2290,13 @@
                 "optional": false,
                 "type": "number"
               }
-            }
+            },
+            "typeParams": []
           },
           "VersionConflictError": {
             "constructors": [
               {
+                "access": "public",
                 "maxArgs": 2,
                 "minArgs": 2,
                 "params": [
@@ -2248,10 +2310,12 @@
                     "rest": false,
                     "type": "string"
                   }
-                ]
+                ],
+                "typeParams": []
               }
             ],
             "hasValue": true,
+            "isAbstract": false,
             "kind": "class",
             "methods": {
               "toRpcError": {
@@ -2262,7 +2326,8 @@
                     "maxArgs": 0,
                     "minArgs": 0,
                     "params": [],
-                    "returnType": "{ code: number; message: string; data: { expectedVersion: string; status: number; code: string; currentVersion: string; refreshRequired: boolean; }; }"
+                    "returnType": "{ code: number; message: string; data: { expectedVersion: string; status: number; code: string; currentVersion: string; refreshRequired: boolean; }; }",
+                    "typeParams": []
                   }
                 ]
               }
@@ -2329,7 +2394,8 @@
                         "type": "Function"
                       }
                     ],
-                    "returnType": "void"
+                    "returnType": "void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -2352,7 +2418,8 @@
                         "type": "CallSite[]"
                       }
                     ],
-                    "returnType": "any"
+                    "returnType": "any",
+                    "typeParams": []
                   }
                 ]
               }
@@ -2362,7 +2429,8 @@
                 "optional": false,
                 "type": "number"
               }
-            }
+            },
+            "typeParams": []
           },
           "ViewSize": {
             "hasValue": false,
@@ -2376,7 +2444,8 @@
                 "optional": true,
                 "type": "number"
               }
-            }
+            },
+            "typeParams": []
           },
           "applyHostCssVariables": {
             "hasValue": true,
@@ -2403,7 +2472,8 @@
                     "type": "unknown"
                   }
                 ],
-                "returnType": "void"
+                "returnType": "void",
+                "typeParams": []
               }
             ]
           },
@@ -2432,7 +2502,8 @@
                     "type": "\"hash\" | \"query\""
                   }
                 ],
-                "returnType": "string"
+                "returnType": "string",
+                "typeParams": []
               }
             ]
           },
@@ -2451,7 +2522,8 @@
                     "type": "EndogentClientOptions"
                   }
                 ],
-                "returnType": "{ initialize(): Promise<Readonly<Record<string, unknown>>>; getHostCapabilities(): Readonly<Record<string, unknown>> | undefined; getHostContext(): Readonly<Record<string, unknown>> | undefined; callTool(name: string, args?: Readonly<Record<string, unknown>>, { expectedVersion }?: CallToolOptions): Promise<unknown>; sendMessage(content: Content, { idempotencyKey }: { idempotencyKey: string; }): Promise<MessageDelivery>; updateModelContext(content: Content): Promise<Readonly<Record<string, unknown>>>; openLink(url: string): Promise<Readonly<Record<string, unknown>>>; requestDisplayMode(mode: DisplayMode): Promise<Readonly<Record<string, unknown>>>; notifySizeChanged(size: number | ViewSize): Promise<void>; onHostRequest(method: string, handler: HostRequestHandler): () => void; onHostContext: (listener: Listener) => () => void; onToolInput: (listener: Listener) => () => void; onToolResult: (listener: Listener) => () => void; onToolCancelled: (listener: Listener) => () => void; close(): void; }"
+                "returnType": "{ initialize(): Promise<Readonly<Record<string, unknown>>>; getHostCapabilities(): Readonly<Record<string, unknown>> | undefined; getHostContext(): Readonly<Record<string, unknown>> | undefined; callTool(name: string, args?: Readonly<Record<string, unknown>>, { expectedVersion }?: CallToolOptions): Promise<unknown>; sendMessage(content: Content, { idempotencyKey }: { idempotencyKey: string; }): Promise<MessageDelivery>; updateModelContext(content: Content): Promise<Readonly<Record<string, unknown>>>; openLink(url: string): Promise<Readonly<Record<string, unknown>>>; requestDisplayMode(mode: DisplayMode): Promise<Readonly<Record<string, unknown>>>; notifySizeChanged(size: number | ViewSize): Promise<void>; onHostRequest(method: string, handler: HostRequestHandler): () => void; onHostContext: (listener: Listener) => () => void; onToolInput: (listener: Listener) => () => void; onToolResult: (listener: Listener) => () => void; onToolCancelled: (listener: Listener) => () => void; close(): void; }",
+                "typeParams": []
               }
             ]
           },
@@ -2470,7 +2542,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "DeepLinkState"
+                "returnType": "DeepLinkState",
+                "typeParams": []
               }
             ]
           },
@@ -2489,7 +2562,8 @@
                     "type": "DeepLinkState"
                   }
                 ],
-                "returnType": "string"
+                "returnType": "string",
+                "typeParams": []
               }
             ]
           },
@@ -2497,29 +2571,6 @@
             "hasValue": true,
             "kind": "function",
             "signatures": [
-              {
-                "asyncMode": "sync",
-                "maxArgs": 3,
-                "minArgs": 3,
-                "params": [
-                  {
-                    "optional": false,
-                    "rest": false,
-                    "type": "() => ViewSize"
-                  },
-                  {
-                    "optional": false,
-                    "rest": false,
-                    "type": "(size: ViewSize) => void"
-                  },
-                  {
-                    "optional": false,
-                    "rest": false,
-                    "type": "AutoResizeOptions"
-                  }
-                ],
-                "returnType": "() => void"
-              },
               {
                 "asyncMode": "sync",
                 "maxArgs": 3,
@@ -2541,7 +2592,32 @@
                     "type": "AutoResizeOptions"
                   }
                 ],
-                "returnType": "() => void"
+                "returnType": "() => void",
+                "typeParams": []
+              },
+              {
+                "asyncMode": "sync",
+                "maxArgs": 3,
+                "minArgs": 3,
+                "params": [
+                  {
+                    "optional": false,
+                    "rest": false,
+                    "type": "() => ViewSize"
+                  },
+                  {
+                    "optional": false,
+                    "rest": false,
+                    "type": "(size: ViewSize) => void"
+                  },
+                  {
+                    "optional": false,
+                    "rest": false,
+                    "type": "AutoResizeOptions"
+                  }
+                ],
+                "returnType": "() => void",
+                "typeParams": []
               }
             ]
           },
@@ -2565,7 +2641,8 @@
                     "type": "() => void"
                   }
                 ],
-                "returnType": "() => void"
+                "returnType": "() => void",
+                "typeParams": []
               }
             ]
           },
@@ -2584,21 +2661,30 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "DeepLinkState"
+                "returnType": "DeepLinkState",
+                "typeParams": []
               }
             ]
           }
-        }
+        },
+        "hasRuntime": true,
+        "hasTypes": true
       },
       "./contracts": {
+        "conditions": [
+          "import",
+          "types"
+        ],
         "exports": {
           "APP_EXTENSION": {
             "hasValue": true,
-            "kind": "variable"
+            "kind": "variable",
+            "type": "\"io.modelcontextprotocol/ui\""
           },
           "APP_MIME_TYPE": {
             "hasValue": true,
-            "kind": "variable"
+            "kind": "variable",
+            "type": "\"text/html;profile=mcp-app\""
           },
           "AppCsp": {
             "hasValue": false,
@@ -2620,7 +2706,8 @@
                 "optional": true,
                 "type": "readonly string[]"
               }
-            }
+            },
+            "typeParams": []
           },
           "AppHtmlSnapshot": {
             "hasValue": false,
@@ -2642,7 +2729,8 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "AppSurface": {
             "hasValue": false,
@@ -2670,7 +2758,8 @@
                         "type": "{ profile?: CspProfile; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; prefersBorder?: boolean; protocolVersion?: ProtocolVersion; }"
                       }
                     ],
-                    "returnType": "{ resultType?: \"complete\"; ttlMs?: number; cacheScope?: \"private\"; contents: [{ uri: `ui://${string}`; mimeType: \"text/html;profile=mcp-app\"; text: string; _meta: { ui: { csp: Readonly<Partial<Record<CspDirective, readonly string[]>>>; prefersBorder?: boolean; }; }; }]; }"
+                    "returnType": "{ resultType?: \"complete\"; ttlMs?: number; cacheScope?: \"private\"; contents: [{ uri: `ui://${string}`; mimeType: \"text/html;profile=mcp-app\"; text: string; _meta: { ui: { csp: Readonly<Partial<Record<CspDirective, readonly string[]>>>; prefersBorder?: boolean; }; }; }]; }",
+                    "typeParams": []
                   }
                 ]
               },
@@ -2686,15 +2775,18 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "CLIENT_CAPABILITIES": {
             "hasValue": true,
-            "kind": "variable"
+            "kind": "variable",
+            "type": "\"io.modelcontextprotocol/clientCapabilities\""
           },
           "CLIENT_INFO": {
             "hasValue": true,
-            "kind": "variable"
+            "kind": "variable",
+            "type": "\"io.modelcontextprotocol/clientInfo\""
           },
           "CallToolOptions": {
             "hasValue": false,
@@ -2704,7 +2796,8 @@
                 "optional": true,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "ClientCapabilities": {
             "hasValue": false,
@@ -2722,7 +2815,8 @@
                 "optional": true,
                 "type": "Readonly<Record<string, Readonly<Record<string, unknown>>>>"
               }
-            }
+            },
+            "typeParams": []
           },
           "ConfirmRequest": {
             "hasValue": false,
@@ -2736,7 +2830,8 @@
                 "optional": false,
                 "type": "{ mode: \"form\"; message: string; requestedSchema: { type: \"object\"; properties: { confirm: { type: \"boolean\"; default: false; }; }; required: [\"confirm\"]; }; }"
               }
-            }
+            },
+            "typeParams": []
           },
           "CspCase": {
             "hasValue": false,
@@ -2754,36 +2849,63 @@
                 "optional": false,
                 "type": "Readonly<Partial<Record<CspDirective, readonly string[]>>>"
               }
-            }
+            },
+            "typeParams": []
           },
           "CspDirective": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "baseUriDomains",
-              "connectDomains",
-              "frameDomains",
-              "resourceDomains"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"baseUriDomains\""
+              },
+              {
+                "kind": "type",
+                "type": "\"connectDomains\""
+              },
+              {
+                "kind": "type",
+                "type": "\"frameDomains\""
+              },
+              {
+                "kind": "type",
+                "type": "\"resourceDomains\""
+              }
             ]
           },
           "CspProfile": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "antigravity",
-              "codex",
-              "universal"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"antigravity\""
+              },
+              {
+                "kind": "type",
+                "type": "\"codex\""
+              },
+              {
+                "kind": "type",
+                "type": "\"universal\""
+              }
             ]
           },
           "DeepLinkError": {
             "constructors": [
               {
+                "access": "public",
                 "maxArgs": 0,
                 "minArgs": 0,
-                "params": []
+                "params": [],
+                "typeParams": []
               }
             ],
             "hasValue": true,
+            "isAbstract": false,
             "kind": "class",
             "methods": {},
             "properties": {
@@ -2824,7 +2946,8 @@
                         "type": "Function"
                       }
                     ],
-                    "returnType": "void"
+                    "returnType": "void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -2847,7 +2970,8 @@
                         "type": "CallSite[]"
                       }
                     ],
-                    "returnType": "any"
+                    "returnType": "any",
+                    "typeParams": []
                   }
                 ]
               }
@@ -2857,7 +2981,8 @@
                 "optional": false,
                 "type": "number"
               }
-            }
+            },
+            "typeParams": []
           },
           "DeepLinkState": {
             "hasValue": false,
@@ -2875,7 +3000,8 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "DiscoverResult": {
             "hasValue": false,
@@ -2905,7 +3031,8 @@
                 "optional": false,
                 "type": "number"
               }
-            }
+            },
+            "typeParams": []
           },
           "HostIdentity": {
             "hasValue": false,
@@ -2923,7 +3050,8 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "HostProfile": {
             "hasValue": false,
@@ -2945,7 +3073,8 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "Implementation": {
             "hasValue": false,
@@ -2959,7 +3088,8 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "InitializeRequest": {
             "hasValue": false,
@@ -2973,7 +3103,8 @@
                 "optional": false,
                 "type": "{ protocolVersion: string; clientInfo: Implementation; capabilities: ClientCapabilities; }"
               }
-            }
+            },
+            "typeParams": []
           },
           "InitializeResult": {
             "hasValue": false,
@@ -2991,7 +3122,8 @@
                 "optional": false,
                 "type": "Implementation"
               }
-            }
+            },
+            "typeParams": []
           },
           "InputRequiredResult": {
             "hasValue": false,
@@ -3009,40 +3141,54 @@
                 "optional": false,
                 "type": "\"input_required\""
               }
-            }
+            },
+            "typeParams": []
           },
           "LEGACY_VERSION": {
             "hasValue": true,
-            "kind": "variable"
+            "kind": "variable",
+            "type": "\"2025-11-25\""
           },
           "MAX_RESOURCE_BYTES": {
             "hasValue": true,
-            "kind": "variable"
+            "kind": "variable",
+            "type": "number"
           },
           "MAX_TOOL_RESULT_BYTES": {
             "hasValue": true,
-            "kind": "variable"
+            "kind": "variable",
+            "type": "number"
           },
           "Metadata": {
             "hasValue": false,
             "kind": "type",
-            "type": "Readonly<Record<string, unknown>>"
+            "type": "{ readonly [x: string]: unknown; }",
+            "typeParams": []
           },
           "PROTOCOL_VERSION": {
             "hasValue": true,
-            "kind": "variable"
+            "kind": "variable",
+            "type": "\"io.modelcontextprotocol/protocolVersion\""
           },
           "ProtocolVersion": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "2025-11-25",
-              "2026-07-28"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"2025-11-25\""
+              },
+              {
+                "kind": "type",
+                "type": "\"2026-07-28\""
+              }
             ]
           },
           "ROUTING_PRECEDENCE": {
             "hasValue": true,
-            "kind": "variable"
+            "kind": "variable",
+            "type": "readonly [\"explicit\", \"host\", \"capability\", \"fallback\"]"
           },
           "RequestMeta": {
             "hasValue": false,
@@ -3060,20 +3206,24 @@
                 "optional": false,
                 "type": "\"2026-07-28\""
               }
-            }
+            },
+            "typeParams": []
           },
           "ResourceUri": {
             "hasValue": false,
             "kind": "type",
-            "type": "`ui://${string}`"
+            "type": "`ui://${string}`",
+            "typeParams": []
           },
           "SERVER_INFO": {
             "hasValue": true,
-            "kind": "variable"
+            "kind": "variable",
+            "type": "\"io.modelcontextprotocol/serverInfo\""
           },
           "STATELESS_VERSION": {
             "hasValue": true,
-            "kind": "variable"
+            "kind": "variable",
+            "type": "\"2026-07-28\""
           },
           "ServerCapabilities": {
             "hasValue": false,
@@ -3095,7 +3245,8 @@
                 "optional": true,
                 "type": "Readonly<Record<string, unknown>>"
               }
-            }
+            },
+            "typeParams": []
           },
           "StatelessRequest": {
             "hasValue": false,
@@ -3109,15 +3260,18 @@
                 "optional": false,
                 "type": "Readonly<Record<string, unknown>> & { _meta: RequestMeta; requestState?: string; inputResponses?: Readonly<Record<string, Readonly<Record<string, unknown>>>>; }"
               }
-            }
+            },
+            "typeParams": []
           },
           "TASKS_EXTENSION": {
             "hasValue": true,
-            "kind": "variable"
+            "kind": "variable",
+            "type": "\"io.modelcontextprotocol/tasks\""
           },
           "VersionConflictError": {
             "constructors": [
               {
+                "access": "public",
                 "maxArgs": 2,
                 "minArgs": 2,
                 "params": [
@@ -3131,10 +3285,12 @@
                     "rest": false,
                     "type": "string"
                   }
-                ]
+                ],
+                "typeParams": []
               }
             ],
             "hasValue": true,
+            "isAbstract": false,
             "kind": "class",
             "methods": {
               "toRpcError": {
@@ -3145,7 +3301,8 @@
                     "maxArgs": 0,
                     "minArgs": 0,
                     "params": [],
-                    "returnType": "{ code: number; message: string; data: { expectedVersion: string; status: number; code: string; currentVersion: string; refreshRequired: boolean; }; }"
+                    "returnType": "{ code: number; message: string; data: { expectedVersion: string; status: number; code: string; currentVersion: string; refreshRequired: boolean; }; }",
+                    "typeParams": []
                   }
                 ]
               }
@@ -3212,7 +3369,8 @@
                         "type": "Function"
                       }
                     ],
-                    "returnType": "void"
+                    "returnType": "void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -3235,7 +3393,8 @@
                         "type": "CallSite[]"
                       }
                     ],
-                    "returnType": "any"
+                    "returnType": "any",
+                    "typeParams": []
                   }
                 ]
               }
@@ -3245,7 +3404,8 @@
                 "optional": false,
                 "type": "number"
               }
-            }
+            },
+            "typeParams": []
           },
           "buildDeepLinkUrl": {
             "hasValue": true,
@@ -3272,7 +3432,8 @@
                     "type": "\"hash\" | \"query\""
                   }
                 ],
-                "returnType": "string"
+                "returnType": "string",
+                "typeParams": []
               }
             ]
           },
@@ -3291,7 +3452,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "DeepLinkState"
+                "returnType": "DeepLinkState",
+                "typeParams": []
               }
             ]
           },
@@ -3310,7 +3472,8 @@
                     "type": "DeepLinkState"
                   }
                 ],
-                "returnType": "string"
+                "returnType": "string",
+                "typeParams": []
               }
             ]
           },
@@ -3329,26 +3492,44 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "DeepLinkState"
+                "returnType": "DeepLinkState",
+                "typeParams": []
               }
             ]
           }
-        }
+        },
+        "hasRuntime": true,
+        "hasTypes": true
       },
       "./hosts": {
+        "conditions": [
+          "import",
+          "types"
+        ],
         "exports": {
           "AntigravityEntrypoint": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "aux_pane",
-              "cli",
-              "global"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"aux_pane\""
+              },
+              {
+                "kind": "type",
+                "type": "\"cli\""
+              },
+              {
+                "kind": "type",
+                "type": "\"global\""
+              }
             ]
           },
           "AntigravitySurfaceEntrypoint": {
             "hasValue": false,
             "kind": "type",
+            "typeParams": [],
             "union": [
               {
                 "kind": "object",
@@ -3422,30 +3603,55 @@
                 "optional": true,
                 "type": "false | true"
               }
-            }
+            },
+            "typeParams": []
           },
           "ClaudeEntrypoint": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "cli",
-              "desktop"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"cli\""
+              },
+              {
+                "kind": "type",
+                "type": "\"desktop\""
+              }
             ]
           },
           "CodexEntrypoint": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "cli",
-              "deepLink",
-              "file",
-              "global",
-              "thread"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"cli\""
+              },
+              {
+                "kind": "type",
+                "type": "\"deepLink\""
+              },
+              {
+                "kind": "type",
+                "type": "\"file\""
+              },
+              {
+                "kind": "type",
+                "type": "\"global\""
+              },
+              {
+                "kind": "type",
+                "type": "\"thread\""
+              }
             ]
           },
           "CodexSurfaceEntrypoint": {
             "hasValue": false,
             "kind": "type",
+            "typeParams": [],
             "union": [
               {
                 "kind": "object",
@@ -3533,19 +3739,34 @@
                 "optional": true,
                 "type": "false | true"
               }
-            }
+            },
+            "typeParams": [
+              {
+                "constraint": "boolean",
+                "hasDefault": true,
+                "name": "Legacy"
+              }
+            ]
           },
           "CursorEntrypoint": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "cli",
-              "ide"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"cli\""
+              },
+              {
+                "kind": "type",
+                "type": "\"ide\""
+              }
             ]
           },
           "HOST_PROFILES": {
             "hasValue": true,
-            "kind": "variable"
+            "kind": "variable",
+            "type": "readonly Readonly<HostProfile>[]"
           },
           "HostDetection": {
             "hasValue": false,
@@ -3559,7 +3780,8 @@
                 "optional": false,
                 "type": "\"capability\" | \"explicit\" | \"fallback\" | \"host\""
               }
-            }
+            },
+            "typeParams": []
           },
           "HostHints": {
             "hasValue": false,
@@ -3585,19 +3807,42 @@
                 "optional": true,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "HostId": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "antigravity",
-              "claude",
-              "codex",
-              "cursor",
-              "opencode",
-              "universal",
-              "vscode"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"antigravity\""
+              },
+              {
+                "kind": "type",
+                "type": "\"claude\""
+              },
+              {
+                "kind": "type",
+                "type": "\"codex\""
+              },
+              {
+                "kind": "type",
+                "type": "\"cursor\""
+              },
+              {
+                "kind": "type",
+                "type": "\"opencode\""
+              },
+              {
+                "kind": "type",
+                "type": "\"universal\""
+              },
+              {
+                "kind": "type",
+                "type": "\"vscode\""
+              }
             ]
           },
           "OpenAiNavigateNotification": {
@@ -3616,7 +3861,8 @@
                 "optional": false,
                 "type": "{ url: string; }"
               }
-            }
+            },
+            "typeParams": []
           },
           "OpenAiWindow": {
             "hasValue": false,
@@ -3626,14 +3872,22 @@
                 "optional": true,
                 "type": "{ callTool?(name: string, args: Readonly<Record<string, unknown>>): unknown; sendFollowUpMessage?(message: { prompt: string; }): unknown; openExternal?(link: { href: string; }): unknown; }"
               }
-            }
+            },
+            "typeParams": []
           },
           "OpenCodeEntrypoint": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "cli",
-              "ide"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"cli\""
+              },
+              {
+                "kind": "type",
+                "type": "\"ide\""
+              }
             ]
           },
           "SurfaceMetaOptions": {
@@ -3656,14 +3910,22 @@
                 "optional": true,
                 "type": "false | true"
               }
-            }
+            },
+            "typeParams": []
           },
           "VSCodeEntrypoint": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "cli",
-              "ide"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"cli\""
+              },
+              {
+                "kind": "type",
+                "type": "\"ide\""
+              }
             ]
           },
           "WebMcpBridgeOptions": {
@@ -3690,7 +3952,8 @@
                     "maxArgs": 0,
                     "minArgs": 0,
                     "params": [],
-                    "returnType": "Promise<T> | T"
+                    "returnType": "Promise<T> | T",
+                    "typeParams": []
                   }
                 ]
               },
@@ -3708,11 +3971,19 @@
                         "type": "T"
                       }
                     ],
-                    "returnType": "unknown"
+                    "returnType": "unknown",
+                    "typeParams": []
                   }
                 ]
               }
-            }
+            },
+            "typeParams": [
+              {
+                "constraint": null,
+                "hasDefault": false,
+                "name": "T"
+              }
+            ]
           },
           "WebMcpDocument": {
             "hasValue": false,
@@ -3722,7 +3993,14 @@
                 "optional": true,
                 "type": "{ registerTool(tool: WebMcpTool<T>, options: { signal: { readonly aborted: boolean; }; }): void | Promise<void>; unregisterTool?(name: string): void; }"
               }
-            }
+            },
+            "typeParams": [
+              {
+                "constraint": null,
+                "hasDefault": false,
+                "name": "T"
+              }
+            ]
           },
           "WebMcpTool": {
             "hasValue": false,
@@ -3744,7 +4022,8 @@
                     "maxArgs": 0,
                     "minArgs": 0,
                     "params": [],
-                    "returnType": "Promise<T>"
+                    "returnType": "Promise<T>",
+                    "typeParams": []
                   }
                 ]
               },
@@ -3756,7 +4035,14 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": [
+              {
+                "constraint": null,
+                "hasDefault": false,
+                "name": "T"
+              }
+            ]
           },
           "antigravityProfile": {
             "hasValue": true,
@@ -3778,7 +4064,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "Readonly<HostProfile>"
+                "returnType": "Readonly<HostProfile>",
+                "typeParams": []
               }
             ]
           },
@@ -3797,7 +4084,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "OpenAiNavigateNotification"
+                "returnType": "OpenAiNavigateNotification",
+                "typeParams": []
               }
             ]
           },
@@ -3821,7 +4109,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "Readonly<HostProfile>"
+                "returnType": "Readonly<HostProfile>",
+                "typeParams": []
               }
             ]
           },
@@ -3845,7 +4134,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "Readonly<HostProfile>"
+                "returnType": "Readonly<HostProfile>",
+                "typeParams": []
               }
             ]
           },
@@ -3864,7 +4154,8 @@
                     "type": "OpenAiWindow"
                   }
                 ],
-                "returnType": "{ supported: boolean; callTool: (name: string, args?: Readonly<Record<string, unknown>>) => unknown; sendMessage: (prompt: string) => unknown; openLink(url: string): unknown; }"
+                "returnType": "{ supported: boolean; callTool: (name: string, args?: Readonly<Record<string, unknown>>) => unknown; sendMessage: (prompt: string) => unknown; openLink(url: string): unknown; }",
+                "typeParams": []
               }
             ]
           },
@@ -3883,7 +4174,14 @@
                     "type": "WebMcpBridgeOptions<T>"
                   }
                 ],
-                "returnType": "{ readonly supported: boolean; ready: Promise<boolean>; updateModelContext(): Promise<void>; dispose(): void; }"
+                "returnType": "{ readonly supported: boolean; ready: Promise<boolean>; updateModelContext(): Promise<void>; dispose(): void; }",
+                "typeParams": [
+                  {
+                    "constraint": null,
+                    "hasDefault": false,
+                    "name": "T"
+                  }
+                ]
               }
             ]
           },
@@ -3907,7 +4205,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "Readonly<HostProfile>"
+                "returnType": "Readonly<HostProfile>",
+                "typeParams": []
               }
             ]
           },
@@ -3926,7 +4225,8 @@
                     "type": "AntigravitySurfaceOptions"
                   }
                 ],
-                "returnType": "{ \"com.google.antigravity/ui\": { group?: string; description?: string; label?: string; entrypoints: AntigravitySurfaceEntrypoint[]; }; ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }"
+                "returnType": "{ \"com.google.antigravity/ui\": { group?: string; description?: string; label?: string; entrypoints: AntigravitySurfaceEntrypoint[]; }; ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }",
+                "typeParams": []
               }
             ]
           },
@@ -3945,7 +4245,8 @@
                     "type": "SurfaceMetaOptions"
                   }
                 ],
-                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }"
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }",
+                "typeParams": []
               }
             ]
           },
@@ -3961,10 +4262,11 @@
                   {
                     "optional": false,
                     "rest": false,
-                    "type": "CodexSurfaceOptions<boolean>"
+                    "type": "CodexSurfaceOptions<true>"
                   }
                 ],
-                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; } & { \"openai/ui\": { entrypoints: CodexSurfaceEntrypoint[]; }; } & Partial<{ \"openai/outputTemplate\": `ui://${string}`; \"openai/widgetAccessible\": boolean; \"openai/widgetCSP\": { frame_domains?: readonly string[]; connect_domains: readonly string[]; resource_domains: readonly string[]; }; }>"
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; } & { \"openai/ui\": { entrypoints: CodexSurfaceEntrypoint[]; }; } & { \"openai/outputTemplate\": `ui://${string}`; \"openai/widgetAccessible\": boolean; \"openai/widgetCSP\": { frame_domains?: readonly string[]; connect_domains: readonly string[]; resource_domains: readonly string[]; }; }",
+                "typeParams": []
               },
               {
                 "asyncMode": "sync",
@@ -3977,7 +4279,8 @@
                     "type": "CodexSurfaceOptions<false>"
                   }
                 ],
-                "returnType": "CodexUiMeta"
+                "returnType": "CodexUiMeta",
+                "typeParams": []
               },
               {
                 "asyncMode": "sync",
@@ -3987,10 +4290,11 @@
                   {
                     "optional": false,
                     "rest": false,
-                    "type": "CodexSurfaceOptions<true>"
+                    "type": "CodexSurfaceOptions<boolean>"
                   }
                 ],
-                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; } & { \"openai/ui\": { entrypoints: CodexSurfaceEntrypoint[]; }; } & { \"openai/outputTemplate\": `ui://${string}`; \"openai/widgetAccessible\": boolean; \"openai/widgetCSP\": { frame_domains?: readonly string[]; connect_domains: readonly string[]; resource_domains: readonly string[]; }; }"
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; } & { \"openai/ui\": { entrypoints: CodexSurfaceEntrypoint[]; }; } & Partial<{ \"openai/outputTemplate\": `ui://${string}`; \"openai/widgetAccessible\": boolean; \"openai/widgetCSP\": { frame_domains?: readonly string[]; connect_domains: readonly string[]; resource_domains: readonly string[]; }; }>",
+                "typeParams": []
               }
             ]
           },
@@ -4009,7 +4313,8 @@
                     "type": "SurfaceMetaOptions"
                   }
                 ],
-                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }"
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }",
+                "typeParams": []
               }
             ]
           },
@@ -4028,7 +4333,8 @@
                     "type": "SurfaceMetaOptions"
                   }
                 ],
-                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }"
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }",
+                "typeParams": []
               }
             ]
           },
@@ -4047,7 +4353,8 @@
                     "type": "SurfaceMetaOptions"
                   }
                 ],
-                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }"
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }",
+                "typeParams": []
               }
             ]
           },
@@ -4066,7 +4373,8 @@
                     "type": "HostHints"
                   }
                 ],
-                "returnType": "HostDetection"
+                "returnType": "HostDetection",
+                "typeParams": []
               }
             ]
           },
@@ -4085,7 +4393,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "boolean"
+                "returnType": "boolean",
+                "typeParams": []
               }
             ]
           },
@@ -4104,7 +4413,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "boolean"
+                "returnType": "boolean",
+                "typeParams": []
               }
             ]
           },
@@ -4123,7 +4433,13 @@
                     "type": "unknown"
                   }
                 ],
-                "returnType": "boolean"
+                "returnType": "boolean",
+                "typeParams": [],
+                "typePredicate": {
+                  "kind": "identifier",
+                  "parameterIndex": 0,
+                  "type": "OpenAiNavigateNotification"
+                }
               }
             ]
           },
@@ -4142,7 +4458,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "boolean"
+                "returnType": "boolean",
+                "typeParams": []
               }
             ]
           },
@@ -4161,7 +4478,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "boolean"
+                "returnType": "boolean",
+                "typeParams": []
               }
             ]
           },
@@ -4180,7 +4498,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "HostId | undefined"
+                "returnType": "HostId | undefined",
+                "typeParams": []
               }
             ]
           },
@@ -4204,7 +4523,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "Readonly<HostProfile>"
+                "returnType": "Readonly<HostProfile>",
+                "typeParams": []
               }
             ]
           },
@@ -4228,7 +4548,8 @@
                     "type": "readonly HostProfile[]"
                   }
                 ],
-                "returnType": "Readonly<HostProfile>"
+                "returnType": "Readonly<HostProfile>",
+                "typeParams": []
               }
             ]
           },
@@ -4247,7 +4568,8 @@
                     "type": "Readonly<Record<string, unknown>>"
                   }
                 ],
-                "returnType": "boolean"
+                "returnType": "boolean",
+                "typeParams": []
               }
             ]
           },
@@ -4271,26 +4593,44 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "Readonly<HostProfile>"
+                "returnType": "Readonly<HostProfile>",
+                "typeParams": []
               }
             ]
           }
-        }
+        },
+        "hasRuntime": true,
+        "hasTypes": true
       },
       "./hosts/antigravity": {
+        "conditions": [
+          "import",
+          "types"
+        ],
         "exports": {
           "AntigravityEntrypoint": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "aux_pane",
-              "cli",
-              "global"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"aux_pane\""
+              },
+              {
+                "kind": "type",
+                "type": "\"cli\""
+              },
+              {
+                "kind": "type",
+                "type": "\"global\""
+              }
             ]
           },
           "AntigravitySurfaceEntrypoint": {
             "hasValue": false,
             "kind": "type",
+            "typeParams": [],
             "union": [
               {
                 "kind": "object",
@@ -4364,7 +4704,8 @@
                 "optional": true,
                 "type": "false | true"
               }
-            }
+            },
+            "typeParams": []
           },
           "antigravityProfile": {
             "hasValue": true,
@@ -4386,7 +4727,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "Readonly<HostProfile>"
+                "returnType": "Readonly<HostProfile>",
+                "typeParams": []
               }
             ]
           },
@@ -4405,20 +4747,34 @@
                     "type": "AntigravitySurfaceOptions"
                   }
                 ],
-                "returnType": "{ \"com.google.antigravity/ui\": { group?: string; description?: string; label?: string; entrypoints: AntigravitySurfaceEntrypoint[]; }; ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }"
+                "returnType": "{ \"com.google.antigravity/ui\": { group?: string; description?: string; label?: string; entrypoints: AntigravitySurfaceEntrypoint[]; }; ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }",
+                "typeParams": []
               }
             ]
           }
-        }
+        },
+        "hasRuntime": true,
+        "hasTypes": true
       },
       "./hosts/claude": {
+        "conditions": [
+          "import",
+          "types"
+        ],
         "exports": {
           "ClaudeEntrypoint": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "cli",
-              "desktop"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"cli\""
+              },
+              {
+                "kind": "type",
+                "type": "\"desktop\""
+              }
             ]
           },
           "claudeProfile": {
@@ -4441,7 +4797,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "Readonly<HostProfile>"
+                "returnType": "Readonly<HostProfile>",
+                "typeParams": []
               }
             ]
           },
@@ -4460,7 +4817,8 @@
                     "type": "SurfaceMetaOptions"
                   }
                 ],
-                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }"
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }",
+                "typeParams": []
               }
             ]
           },
@@ -4479,7 +4837,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "boolean"
+                "returnType": "boolean",
+                "typeParams": []
               }
             ]
           },
@@ -4498,28 +4857,52 @@
                     "type": "Readonly<Record<string, unknown>>"
                   }
                 ],
-                "returnType": "boolean"
+                "returnType": "boolean",
+                "typeParams": []
               }
             ]
           }
-        }
+        },
+        "hasRuntime": true,
+        "hasTypes": true
       },
       "./hosts/codex": {
+        "conditions": [
+          "import",
+          "types"
+        ],
         "exports": {
           "CodexEntrypoint": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "cli",
-              "deepLink",
-              "file",
-              "global",
-              "thread"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"cli\""
+              },
+              {
+                "kind": "type",
+                "type": "\"deepLink\""
+              },
+              {
+                "kind": "type",
+                "type": "\"file\""
+              },
+              {
+                "kind": "type",
+                "type": "\"global\""
+              },
+              {
+                "kind": "type",
+                "type": "\"thread\""
+              }
             ]
           },
           "CodexSurfaceEntrypoint": {
             "hasValue": false,
             "kind": "type",
+            "typeParams": [],
             "union": [
               {
                 "kind": "object",
@@ -4607,7 +4990,14 @@
                 "optional": true,
                 "type": "false | true"
               }
-            }
+            },
+            "typeParams": [
+              {
+                "constraint": "boolean",
+                "hasDefault": true,
+                "name": "Legacy"
+              }
+            ]
           },
           "OpenAiNavigateNotification": {
             "hasValue": false,
@@ -4625,7 +5015,8 @@
                 "optional": false,
                 "type": "{ url: string; }"
               }
-            }
+            },
+            "typeParams": []
           },
           "OpenAiWindow": {
             "hasValue": false,
@@ -4635,7 +5026,8 @@
                 "optional": true,
                 "type": "{ callTool?(name: string, args: Readonly<Record<string, unknown>>): unknown; sendFollowUpMessage?(message: { prompt: string; }): unknown; openExternal?(link: { href: string; }): unknown; }"
               }
-            }
+            },
+            "typeParams": []
           },
           "WebMcpBridgeOptions": {
             "hasValue": false,
@@ -4661,7 +5053,8 @@
                     "maxArgs": 0,
                     "minArgs": 0,
                     "params": [],
-                    "returnType": "Promise<T> | T"
+                    "returnType": "Promise<T> | T",
+                    "typeParams": []
                   }
                 ]
               },
@@ -4679,11 +5072,19 @@
                         "type": "T"
                       }
                     ],
-                    "returnType": "unknown"
+                    "returnType": "unknown",
+                    "typeParams": []
                   }
                 ]
               }
-            }
+            },
+            "typeParams": [
+              {
+                "constraint": null,
+                "hasDefault": false,
+                "name": "T"
+              }
+            ]
           },
           "WebMcpDocument": {
             "hasValue": false,
@@ -4693,7 +5094,14 @@
                 "optional": true,
                 "type": "{ registerTool(tool: WebMcpTool<T>, options: { signal: { readonly aborted: boolean; }; }): void | Promise<void>; unregisterTool?(name: string): void; }"
               }
-            }
+            },
+            "typeParams": [
+              {
+                "constraint": null,
+                "hasDefault": false,
+                "name": "T"
+              }
+            ]
           },
           "WebMcpTool": {
             "hasValue": false,
@@ -4715,7 +5123,8 @@
                     "maxArgs": 0,
                     "minArgs": 0,
                     "params": [],
-                    "returnType": "Promise<T>"
+                    "returnType": "Promise<T>",
+                    "typeParams": []
                   }
                 ]
               },
@@ -4727,7 +5136,14 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": [
+              {
+                "constraint": null,
+                "hasDefault": false,
+                "name": "T"
+              }
+            ]
           },
           "buildOpenAiNavigateNotification": {
             "hasValue": true,
@@ -4744,7 +5160,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "OpenAiNavigateNotification"
+                "returnType": "OpenAiNavigateNotification",
+                "typeParams": []
               }
             ]
           },
@@ -4768,7 +5185,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "Readonly<HostProfile>"
+                "returnType": "Readonly<HostProfile>",
+                "typeParams": []
               }
             ]
           },
@@ -4787,7 +5205,8 @@
                     "type": "OpenAiWindow"
                   }
                 ],
-                "returnType": "{ supported: boolean; callTool: (name: string, args?: Readonly<Record<string, unknown>>) => unknown; sendMessage: (prompt: string) => unknown; openLink(url: string): unknown; }"
+                "returnType": "{ supported: boolean; callTool: (name: string, args?: Readonly<Record<string, unknown>>) => unknown; sendMessage: (prompt: string) => unknown; openLink(url: string): unknown; }",
+                "typeParams": []
               }
             ]
           },
@@ -4806,7 +5225,14 @@
                     "type": "WebMcpBridgeOptions<T>"
                   }
                 ],
-                "returnType": "{ readonly supported: boolean; ready: Promise<boolean>; updateModelContext(): Promise<void>; dispose(): void; }"
+                "returnType": "{ readonly supported: boolean; ready: Promise<boolean>; updateModelContext(): Promise<void>; dispose(): void; }",
+                "typeParams": [
+                  {
+                    "constraint": null,
+                    "hasDefault": false,
+                    "name": "T"
+                  }
+                ]
               }
             ]
           },
@@ -4822,10 +5248,11 @@
                   {
                     "optional": false,
                     "rest": false,
-                    "type": "CodexSurfaceOptions<boolean>"
+                    "type": "CodexSurfaceOptions<true>"
                   }
                 ],
-                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; } & { \"openai/ui\": { entrypoints: CodexSurfaceEntrypoint[]; }; } & Partial<{ \"openai/outputTemplate\": `ui://${string}`; \"openai/widgetAccessible\": boolean; \"openai/widgetCSP\": { frame_domains?: readonly string[]; connect_domains: readonly string[]; resource_domains: readonly string[]; }; }>"
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; } & { \"openai/ui\": { entrypoints: CodexSurfaceEntrypoint[]; }; } & { \"openai/outputTemplate\": `ui://${string}`; \"openai/widgetAccessible\": boolean; \"openai/widgetCSP\": { frame_domains?: readonly string[]; connect_domains: readonly string[]; resource_domains: readonly string[]; }; }",
+                "typeParams": []
               },
               {
                 "asyncMode": "sync",
@@ -4838,7 +5265,8 @@
                     "type": "CodexSurfaceOptions<false>"
                   }
                 ],
-                "returnType": "CodexUiMeta"
+                "returnType": "CodexUiMeta",
+                "typeParams": []
               },
               {
                 "asyncMode": "sync",
@@ -4848,10 +5276,11 @@
                   {
                     "optional": false,
                     "rest": false,
-                    "type": "CodexSurfaceOptions<true>"
+                    "type": "CodexSurfaceOptions<boolean>"
                   }
                 ],
-                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; } & { \"openai/ui\": { entrypoints: CodexSurfaceEntrypoint[]; }; } & { \"openai/outputTemplate\": `ui://${string}`; \"openai/widgetAccessible\": boolean; \"openai/widgetCSP\": { frame_domains?: readonly string[]; connect_domains: readonly string[]; resource_domains: readonly string[]; }; }"
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; } & { \"openai/ui\": { entrypoints: CodexSurfaceEntrypoint[]; }; } & Partial<{ \"openai/outputTemplate\": `ui://${string}`; \"openai/widgetAccessible\": boolean; \"openai/widgetCSP\": { frame_domains?: readonly string[]; connect_domains: readonly string[]; resource_domains: readonly string[]; }; }>",
+                "typeParams": []
               }
             ]
           },
@@ -4870,20 +5299,39 @@
                     "type": "unknown"
                   }
                 ],
-                "returnType": "boolean"
+                "returnType": "boolean",
+                "typeParams": [],
+                "typePredicate": {
+                  "kind": "identifier",
+                  "parameterIndex": 0,
+                  "type": "OpenAiNavigateNotification"
+                }
               }
             ]
           }
-        }
+        },
+        "hasRuntime": true,
+        "hasTypes": true
       },
       "./hosts/cursor": {
+        "conditions": [
+          "import",
+          "types"
+        ],
         "exports": {
           "CursorEntrypoint": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "cli",
-              "ide"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"cli\""
+              },
+              {
+                "kind": "type",
+                "type": "\"ide\""
+              }
             ]
           },
           "cursorProfile": {
@@ -4906,7 +5354,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "Readonly<HostProfile>"
+                "returnType": "Readonly<HostProfile>",
+                "typeParams": []
               }
             ]
           },
@@ -4925,7 +5374,8 @@
                     "type": "SurfaceMetaOptions"
                   }
                 ],
-                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }"
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }",
+                "typeParams": []
               }
             ]
           },
@@ -4944,20 +5394,34 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "boolean"
+                "returnType": "boolean",
+                "typeParams": []
               }
             ]
           }
-        }
+        },
+        "hasRuntime": true,
+        "hasTypes": true
       },
       "./hosts/opencode": {
+        "conditions": [
+          "import",
+          "types"
+        ],
         "exports": {
           "OpenCodeEntrypoint": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "cli",
-              "ide"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"cli\""
+              },
+              {
+                "kind": "type",
+                "type": "\"ide\""
+              }
             ]
           },
           "defineOpenCodeSurfaceMeta": {
@@ -4975,7 +5439,8 @@
                     "type": "SurfaceMetaOptions"
                   }
                 ],
-                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }"
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }",
+                "typeParams": []
               }
             ]
           },
@@ -4994,7 +5459,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "boolean"
+                "returnType": "boolean",
+                "typeParams": []
               }
             ]
           },
@@ -5018,13 +5484,20 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "Readonly<HostProfile>"
+                "returnType": "Readonly<HostProfile>",
+                "typeParams": []
               }
             ]
           }
-        }
+        },
+        "hasRuntime": true,
+        "hasTypes": true
       },
       "./plugins": {
+        "conditions": [
+          "import",
+          "types"
+        ],
         "exports": {
           "CompiledPluginBundle": {
             "hasValue": false,
@@ -5042,7 +5515,8 @@
                 "optional": false,
                 "type": "PluginTarget"
               }
-            }
+            },
+            "typeParams": []
           },
           "PluginCompileOptions": {
             "hasValue": false,
@@ -5064,7 +5538,8 @@
                 "optional": true,
                 "type": "false | true"
               }
-            }
+            },
+            "typeParams": []
           },
           "PluginDiagnostic": {
             "hasValue": false,
@@ -5086,7 +5561,8 @@
                 "optional": false,
                 "type": "\"error\" | \"warning\""
               }
-            }
+            },
+            "typeParams": []
           },
           "PluginDoctorOptions": {
             "hasValue": false,
@@ -5112,11 +5588,19 @@
                 "optional": true,
                 "type": "false | true"
               }
-            }
+            },
+            "typeParams": [
+              {
+                "constraint": "PluginHooks",
+                "hasDefault": true,
+                "name": "Hooks"
+              }
+            ]
           },
           "PluginHooks": {
             "hasValue": false,
             "kind": "type",
+            "typeParams": [],
             "union": [
               {
                 "kind": "type",
@@ -5156,7 +5640,8 @@
                 "optional": false,
                 "type": "PluginTarget"
               }
-            }
+            },
+            "typeParams": []
           },
           "PluginLinkResult": {
             "hasValue": false,
@@ -5170,22 +5655,40 @@
                 "optional": false,
                 "type": "readonly string[]"
               }
-            }
+            },
+            "typeParams": []
           },
           "PluginTarget": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "antigravity",
-              "claude",
-              "codex",
-              "cursor",
-              "opencode"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"antigravity\""
+              },
+              {
+                "kind": "type",
+                "type": "\"claude\""
+              },
+              {
+                "kind": "type",
+                "type": "\"codex\""
+              },
+              {
+                "kind": "type",
+                "type": "\"cursor\""
+              },
+              {
+                "kind": "type",
+                "type": "\"opencode\""
+              }
             ]
           },
           "PortableMcpServer": {
             "hasValue": false,
             "kind": "type",
+            "typeParams": [],
             "union": [
               {
                 "kind": "object",
@@ -5315,7 +5818,14 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": [
+              {
+                "constraint": "PluginHooks",
+                "hasDefault": true,
+                "name": "Hooks"
+              }
+            ]
           },
           "StandaloneMcpConfig": {
             "hasValue": false,
@@ -5333,7 +5843,8 @@
                 "optional": false,
                 "type": "\"generic\" | \"vscode\" | PluginTarget"
               }
-            }
+            },
+            "typeParams": []
           },
           "compileAllPluginBundles": {
             "hasValue": true,
@@ -5360,7 +5871,8 @@
                     "type": "PluginCompileOptions"
                   }
                 ],
-                "returnType": "readonly CompiledPluginBundle[]"
+                "returnType": "readonly CompiledPluginBundle[]",
+                "typeParams": []
               }
             ]
           },
@@ -5389,7 +5901,8 @@
                     "type": "PluginCompileOptions"
                   }
                 ],
-                "returnType": "CompiledPluginBundle"
+                "returnType": "CompiledPluginBundle",
+                "typeParams": []
               }
             ]
           },
@@ -5408,7 +5921,8 @@
                     "type": "PluginDoctorOptions<PluginHooks>"
                   }
                 ],
-                "returnType": "readonly PluginDiagnostic[]"
+                "returnType": "readonly PluginDiagnostic[]",
+                "typeParams": []
               }
             ]
           },
@@ -5437,7 +5951,8 @@
                     "type": "\"generic\" | \"vscode\" | PluginTarget"
                   }
                 ],
-                "returnType": "StandaloneMcpConfig"
+                "returnType": "StandaloneMcpConfig",
+                "typeParams": []
               }
             ]
           },
@@ -5456,13 +5971,20 @@
                     "type": "PluginLinkExpectation"
                   }
                 ],
-                "returnType": "PluginLinkResult"
+                "returnType": "PluginLinkResult",
+                "typeParams": []
               }
             ]
           }
-        }
+        },
+        "hasRuntime": true,
+        "hasTypes": true
       },
       "./server": {
+        "conditions": [
+          "import",
+          "types"
+        ],
         "exports": {
           "ActionIdentity": {
             "hasValue": false,
@@ -5480,7 +6002,8 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "ApprovalBinding": {
             "hasValue": false,
@@ -5506,7 +6029,8 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "ApprovalStore": {
             "hasValue": false,
@@ -5526,7 +6050,8 @@
                         "type": "string"
                       }
                     ],
-                    "returnType": "ApprovalBinding | Promise<ApprovalBinding | undefined> | undefined"
+                    "returnType": "ApprovalBinding | Promise<ApprovalBinding | undefined> | undefined",
+                    "typeParams": []
                   }
                 ]
               },
@@ -5544,11 +6069,13 @@
                         "type": "ApprovalBinding"
                       }
                     ],
-                    "returnType": "Promise<string> | string"
+                    "returnType": "Promise<string> | string",
+                    "typeParams": []
                   }
                 ]
               }
-            }
+            },
+            "typeParams": []
           },
           "CallToolOptions": {
             "hasValue": false,
@@ -5558,11 +6085,13 @@
                 "optional": true,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "Confirmation": {
             "hasValue": false,
             "kind": "type",
+            "typeParams": [],
             "union": [
               {
                 "kind": "object",
@@ -5635,7 +6164,8 @@
                         "type": "ConfirmRequest"
                       }
                     ],
-                    "returnType": "Promise<unknown>"
+                    "returnType": "Promise<unknown>",
+                    "typeParams": []
                   }
                 ]
               },
@@ -5663,11 +6193,13 @@
                 "optional": true,
                 "type": "{ issue(): string | Promise<string>; verify(value: string): boolean | Promise<boolean>; }"
               }
-            }
+            },
+            "typeParams": []
           },
           "ConfirmationUnavailableError": {
             "constructors": [
               {
+                "access": "public",
                 "maxArgs": 1,
                 "minArgs": 0,
                 "params": [
@@ -5676,10 +6208,12 @@
                     "rest": false,
                     "type": "ErrorOptions"
                   }
-                ]
+                ],
+                "typeParams": []
               }
             ],
             "hasValue": true,
+            "isAbstract": false,
             "kind": "class",
             "methods": {},
             "properties": {
@@ -5720,7 +6254,8 @@
                         "type": "Function"
                       }
                     ],
-                    "returnType": "void"
+                    "returnType": "void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -5743,7 +6278,8 @@
                         "type": "CallSite[]"
                       }
                     ],
-                    "returnType": "any"
+                    "returnType": "any",
+                    "typeParams": []
                   }
                 ]
               }
@@ -5753,7 +6289,8 @@
                 "optional": false,
                 "type": "number"
               }
-            }
+            },
+            "typeParams": []
           },
           "ExecutionOptions": {
             "hasValue": false,
@@ -5781,7 +6318,8 @@
                         "type": "ConfirmRequest"
                       }
                     ],
-                    "returnType": "Promise<unknown>"
+                    "returnType": "Promise<unknown>",
+                    "typeParams": []
                   }
                 ]
               },
@@ -5813,21 +6351,48 @@
                 "optional": true,
                 "type": "IdempotencyStore"
               }
-            }
+            },
+            "typeParams": [
+              {
+                "constraint": null,
+                "hasDefault": false,
+                "name": "I"
+              }
+            ]
           },
           "ExecutionPhase": {
             "hasValue": false,
             "kind": "type",
-            "members": [
-              "answer",
-              "mutation",
-              "prompt",
-              "request"
+            "typeParams": [],
+            "union": [
+              {
+                "kind": "type",
+                "type": "\"answer\""
+              },
+              {
+                "kind": "type",
+                "type": "\"mutation\""
+              },
+              {
+                "kind": "type",
+                "type": "\"prompt\""
+              },
+              {
+                "kind": "type",
+                "type": "\"request\""
+              }
             ]
           },
           "ExecutionResult": {
             "hasValue": false,
             "kind": "type",
+            "typeParams": [
+              {
+                "constraint": null,
+                "hasDefault": false,
+                "name": "T"
+              }
+            ],
             "union": [
               {
                 "kind": "object",
@@ -5894,17 +6459,21 @@
                 "optional": true,
                 "type": "HostIdentity"
               }
-            }
+            },
+            "typeParams": []
           },
           "IdempotencyConflictError": {
             "constructors": [
               {
+                "access": "public",
                 "maxArgs": 0,
                 "minArgs": 0,
-                "params": []
+                "params": [],
+                "typeParams": []
               }
             ],
             "hasValue": true,
+            "isAbstract": false,
             "kind": "class",
             "methods": {},
             "properties": {
@@ -5949,7 +6518,8 @@
                         "type": "Function"
                       }
                     ],
-                    "returnType": "void"
+                    "returnType": "void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -5972,7 +6542,8 @@
                         "type": "CallSite[]"
                       }
                     ],
-                    "returnType": "any"
+                    "returnType": "any",
+                    "typeParams": []
                   }
                 ]
               }
@@ -5982,7 +6553,8 @@
                 "optional": false,
                 "type": "number"
               }
-            }
+            },
+            "typeParams": []
           },
           "IdempotencyStore": {
             "hasValue": false,
@@ -6012,11 +6584,19 @@
                         "type": "ExecutionPhase"
                       }
                     ],
-                    "returnType": "Promise<ExecutionResult<T>>"
+                    "returnType": "Promise<ExecutionResult<T>>",
+                    "typeParams": [
+                      {
+                        "constraint": null,
+                        "hasDefault": false,
+                        "name": "T"
+                      }
+                    ]
                   }
                 ]
               }
-            }
+            },
+            "typeParams": []
           },
           "LoopbackBridgeOptions": {
             "hasValue": false,
@@ -6046,7 +6626,8 @@
                         "type": "CallToolOptions"
                       }
                     ],
-                    "returnType": "unknown"
+                    "returnType": "unknown",
+                    "typeParams": []
                   }
                 ]
               },
@@ -6062,11 +6643,13 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "LoopbackDecision": {
             "hasValue": false,
             "kind": "type",
+            "typeParams": [],
             "union": [
               {
                 "kind": "object",
@@ -6108,7 +6691,8 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "LoopbackRequest": {
             "hasValue": false,
@@ -6130,7 +6714,8 @@
                 "optional": true,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "LoopbackResponse": {
             "hasValue": false,
@@ -6150,7 +6735,8 @@
                         "type": "string"
                       }
                     ],
-                    "returnType": "void"
+                    "returnType": "void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -6173,7 +6759,8 @@
                         "type": "string"
                       }
                     ],
-                    "returnType": "void"
+                    "returnType": "void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -6181,7 +6768,8 @@
                 "optional": false,
                 "type": "number"
               }
-            }
+            },
+            "typeParams": []
           },
           "Progress": {
             "hasValue": false,
@@ -6199,7 +6787,8 @@
                 "optional": true,
                 "type": "number"
               }
-            }
+            },
+            "typeParams": []
           },
           "ProgressNotification": {
             "hasValue": false,
@@ -6217,7 +6806,8 @@
                 "optional": false,
                 "type": "Progress & { progressToken: string | number; }"
               }
-            }
+            },
+            "typeParams": []
           },
           "ProtocolContext": {
             "hasValue": false,
@@ -6251,11 +6841,13 @@
                 "optional": true,
                 "type": "unknown"
               }
-            }
+            },
+            "typeParams": []
           },
           "Route": {
             "hasValue": false,
             "kind": "type",
+            "typeParams": [],
             "union": [
               {
                 "kind": "object",
@@ -6278,7 +6870,8 @@
                             "type": "HostSignals"
                           }
                         ],
-                        "returnType": "boolean | number"
+                        "returnType": "boolean | number",
+                        "typeParams": []
                       }
                     ]
                   },
@@ -6335,11 +6928,13 @@
                 "optional": false,
                 "type": "null | number"
               }
-            }
+            },
+            "typeParams": []
           },
           "TaskDetail": {
             "hasValue": false,
             "kind": "type",
+            "typeParams": [],
             "union": [
               {
                 "kind": "object",
@@ -6505,7 +7100,8 @@
                         "type": "Readonly<Record<string, unknown>>"
                       }
                     ],
-                    "returnType": "Promise<Task & { resultType: \"task\"; }>"
+                    "returnType": "Promise<Task & { resultType: \"task\"; }>",
+                    "typeParams": []
                   }
                 ]
               },
@@ -6523,7 +7119,8 @@
                         "type": "{ taskId: string; }"
                       }
                     ],
-                    "returnType": "Promise<{ resultType: \"complete\"; }>"
+                    "returnType": "Promise<{ resultType: \"complete\"; }>",
+                    "typeParams": []
                   }
                 ]
               },
@@ -6541,7 +7138,8 @@
                         "type": "{ taskId: string; }"
                       }
                     ],
-                    "returnType": "Promise<TaskDetail & { resultType: \"complete\"; }>"
+                    "returnType": "Promise<TaskDetail & { resultType: \"complete\"; }>",
+                    "typeParams": []
                   }
                 ]
               },
@@ -6559,15 +7157,18 @@
                         "type": "{ taskId: string; inputResponses: Readonly<Record<string, unknown>>; }"
                       }
                     ],
-                    "returnType": "Promise<{ resultType: \"complete\"; }>"
+                    "returnType": "Promise<{ resultType: \"complete\"; }>",
+                    "typeParams": []
                   }
                 ]
               }
-            }
+            },
+            "typeParams": []
           },
           "UnsupportedProtocolVersionError": {
             "constructors": [
               {
+                "access": "public",
                 "maxArgs": 1,
                 "minArgs": 1,
                 "params": [
@@ -6576,10 +7177,12 @@
                     "rest": false,
                     "type": "string"
                   }
-                ]
+                ],
+                "typeParams": []
               }
             ],
             "hasValue": true,
+            "isAbstract": false,
             "kind": "class",
             "methods": {},
             "properties": {
@@ -6628,7 +7231,8 @@
                         "type": "Function"
                       }
                     ],
-                    "returnType": "void"
+                    "returnType": "void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -6651,7 +7255,8 @@
                         "type": "CallSite[]"
                       }
                     ],
-                    "returnType": "any"
+                    "returnType": "any",
+                    "typeParams": []
                   }
                 ]
               }
@@ -6661,11 +7266,13 @@
                 "optional": false,
                 "type": "number"
               }
-            }
+            },
+            "typeParams": []
           },
           "VersionConflictError": {
             "constructors": [
               {
+                "access": "public",
                 "maxArgs": 2,
                 "minArgs": 2,
                 "params": [
@@ -6679,10 +7286,12 @@
                     "rest": false,
                     "type": "string"
                   }
-                ]
+                ],
+                "typeParams": []
               }
             ],
             "hasValue": true,
+            "isAbstract": false,
             "kind": "class",
             "methods": {
               "toRpcError": {
@@ -6693,7 +7302,8 @@
                     "maxArgs": 0,
                     "minArgs": 0,
                     "params": [],
-                    "returnType": "{ code: number; message: string; data: { expectedVersion: string; status: number; code: string; currentVersion: string; refreshRequired: boolean; }; }"
+                    "returnType": "{ code: number; message: string; data: { expectedVersion: string; status: number; code: string; currentVersion: string; refreshRequired: boolean; }; }",
+                    "typeParams": []
                   }
                 ]
               }
@@ -6760,7 +7370,8 @@
                         "type": "Function"
                       }
                     ],
-                    "returnType": "void"
+                    "returnType": "void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -6783,7 +7394,8 @@
                         "type": "CallSite[]"
                       }
                     ],
-                    "returnType": "any"
+                    "returnType": "any",
+                    "typeParams": []
                   }
                 ]
               }
@@ -6793,7 +7405,8 @@
                 "optional": false,
                 "type": "number"
               }
-            }
+            },
+            "typeParams": []
           },
           "VersionStore": {
             "hasValue": false,
@@ -6813,7 +7426,8 @@
                         "type": "string"
                       }
                     ],
-                    "returnType": "Promise<string>"
+                    "returnType": "Promise<string>",
+                    "typeParams": []
                   }
                 ]
               },
@@ -6836,11 +7450,19 @@
                         "type": "(current: string, next: string) => Promise<T>"
                       }
                     ],
-                    "returnType": "Promise<T>"
+                    "returnType": "Promise<T>",
+                    "typeParams": [
+                      {
+                        "constraint": null,
+                        "hasDefault": false,
+                        "name": "T"
+                      }
+                    ]
                   }
                 ]
               }
-            }
+            },
+            "typeParams": []
           },
           "assertCallToolResultBudget": {
             "hasValue": true,
@@ -6857,7 +7479,14 @@
                     "type": "T"
                   }
                 ],
-                "returnType": "T"
+                "returnType": "T",
+                "typeParams": [
+                  {
+                    "constraint": "{ content: readonly unknown[]; }",
+                    "hasDefault": false,
+                    "name": "T"
+                  }
+                ]
               }
             ]
           },
@@ -6876,7 +7505,8 @@
                     "type": "unknown"
                   }
                 ],
-                "returnType": "string"
+                "returnType": "string",
+                "typeParams": []
               }
             ]
           },
@@ -6900,7 +7530,8 @@
                     "type": "Readonly<Partial<Record<CspDirective, readonly string[]>>>"
                   }
                 ],
-                "returnType": "Readonly<Partial<Record<CspDirective, readonly string[]>>>"
+                "returnType": "Readonly<Partial<Record<CspDirective, readonly string[]>>>",
+                "typeParams": []
               }
             ]
           },
@@ -6924,7 +7555,8 @@
                     "type": "ConfirmationOptions"
                   }
                 ],
-                "returnType": "Promise<Confirmation>"
+                "returnType": "Promise<Confirmation>",
+                "typeParams": []
               }
             ]
           },
@@ -6943,7 +7575,8 @@
                     "type": "LoopbackBridgeOptions"
                   }
                 ],
-                "returnType": "(req: LoopbackRequest & AsyncIterable<Uint8Array<ArrayBufferLike>>, res: LoopbackResponse) => Promise<void>"
+                "returnType": "(req: LoopbackRequest & AsyncIterable<Uint8Array<ArrayBufferLike>>, res: LoopbackResponse) => Promise<void>",
+                "typeParams": []
               }
             ]
           },
@@ -6962,7 +7595,8 @@
                     "type": "{ maxEntries?: number | undefined; }"
                   }
                 ],
-                "returnType": "ApprovalStore"
+                "returnType": "ApprovalStore",
+                "typeParams": []
               }
             ]
           },
@@ -6981,7 +7615,8 @@
                     "type": "{ maxEntries?: number | undefined; ttlMs?: number | undefined; }"
                   }
                 ],
-                "returnType": "IdempotencyStore"
+                "returnType": "IdempotencyStore",
+                "typeParams": []
               }
             ]
           },
@@ -6994,7 +7629,8 @@
                 "maxArgs": 0,
                 "minArgs": 0,
                 "params": [],
-                "returnType": "VersionStore"
+                "returnType": "VersionStore",
+                "typeParams": []
               }
             ]
           },
@@ -7018,7 +7654,8 @@
                     "type": "(notification: ProgressNotification) => void | Promise<void>"
                   }
                 ],
-                "returnType": "{ report({ progress, total, message }: Progress): Promise<void>; close(): void; }"
+                "returnType": "{ report({ progress, total, message }: Progress): Promise<void>; close(): void; }",
+                "typeParams": []
               }
             ]
           },
@@ -7031,7 +7668,8 @@
                 "maxArgs": 0,
                 "minArgs": 0,
                 "params": [],
-                "returnType": "({ method, params }: { method: string; params?: unknown; }) => ProtocolContext"
+                "returnType": "({ method, params }: { method: string; params?: unknown; }) => ProtocolContext",
+                "typeParams": []
               }
             ]
           },
@@ -7050,7 +7688,8 @@
                     "type": "VersionStore"
                   }
                 ],
-                "returnType": "{ currentVersion: (key: string) => Promise<string>; run<T>(key: string, expectedVersion: string, mutate: () => T | Promise<T>): Promise<{ result: Awaited<T>; version: string; }>; }"
+                "returnType": "{ currentVersion: (key: string) => Promise<string>; run<T>(key: string, expectedVersion: string, mutate: () => T | Promise<T>): Promise<{ result: Awaited<T>; version: string; }>; }",
+                "typeParams": []
               }
             ]
           },
@@ -7063,7 +7702,8 @@
                 "maxArgs": 0,
                 "minArgs": 0,
                 "params": [],
-                "returnType": "{ ui: { visibility: [\"app\"]; }; }"
+                "returnType": "{ ui: { visibility: [\"app\"]; }; }",
+                "typeParams": []
               }
             ]
           },
@@ -7082,7 +7722,8 @@
                     "type": "{ name: string; uri: `ui://${string}`; snapshot: AppHtmlSnapshot; }"
                   }
                 ],
-                "returnType": "AppSurface"
+                "returnType": "AppSurface",
+                "typeParams": []
               }
             ]
           },
@@ -7111,7 +7752,19 @@
                     "type": "(input: I) => T | Promise<T>"
                   }
                 ],
-                "returnType": "Promise<ExecutionResult<T>>"
+                "returnType": "Promise<ExecutionResult<T>>",
+                "typeParams": [
+                  {
+                    "constraint": null,
+                    "hasDefault": false,
+                    "name": "I"
+                  },
+                  {
+                    "constraint": null,
+                    "hasDefault": false,
+                    "name": "T"
+                  }
+                ]
               }
             ]
           },
@@ -7135,7 +7788,8 @@
                     "type": "LoopbackOptions"
                   }
                 ],
-                "returnType": "LoopbackDecision"
+                "returnType": "LoopbackDecision",
+                "typeParams": []
               }
             ]
           },
@@ -7159,7 +7813,8 @@
                     "type": "{ serverInfo: Implementation; capabilities: ServerCapabilities; }"
                   }
                 ],
-                "returnType": "DiscoverResult | InitializeResult"
+                "returnType": "DiscoverResult | InitializeResult",
+                "typeParams": []
               }
             ]
           },
@@ -7178,7 +7833,8 @@
                     "type": "{ stderr?: WritableStream; }"
                   }
                 ],
-                "returnType": "() => void"
+                "returnType": "() => void",
+                "typeParams": []
               }
             ]
           },
@@ -7207,7 +7863,14 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "T"
+                "returnType": "T",
+                "typeParams": [
+                  {
+                    "constraint": "Route",
+                    "hasDefault": false,
+                    "name": "T"
+                  }
+                ]
               }
             ]
           },
@@ -7241,7 +7904,14 @@
                     "type": "() => T | Promise<T>"
                   }
                 ],
-                "returnType": "Promise<{ result: Awaited<T>; version: string; }>"
+                "returnType": "Promise<{ result: Awaited<T>; version: string; }>",
+                "typeParams": [
+                  {
+                    "constraint": null,
+                    "hasDefault": false,
+                    "name": "T"
+                  }
+                ]
               }
             ]
           },
@@ -7260,7 +7930,8 @@
                     "type": "Readonly<Record<string, unknown>>"
                   }
                 ],
-                "returnType": "boolean"
+                "returnType": "boolean",
+                "typeParams": []
               }
             ]
           },
@@ -7284,17 +7955,25 @@
                     "type": "TaskHooks"
                   }
                 ],
-                "returnType": "TaskHooks | undefined"
+                "returnType": "TaskHooks | undefined",
+                "typeParams": []
               }
             ]
           }
-        }
+        },
+        "hasRuntime": true,
+        "hasTypes": true
       },
       "./surface": {
+        "conditions": [
+          "import",
+          "types"
+        ],
         "exports": {
           "AppHtmlSource": {
             "hasValue": false,
             "kind": "type",
+            "typeParams": [],
             "union": [
               {
                 "kind": "object",
@@ -7335,12 +8014,15 @@
           "DeepLinkError": {
             "constructors": [
               {
+                "access": "public",
                 "maxArgs": 0,
                 "minArgs": 0,
-                "params": []
+                "params": [],
+                "typeParams": []
               }
             ],
             "hasValue": true,
+            "isAbstract": false,
             "kind": "class",
             "methods": {},
             "properties": {
@@ -7381,7 +8063,8 @@
                         "type": "Function"
                       }
                     ],
-                    "returnType": "void"
+                    "returnType": "void",
+                    "typeParams": []
                   }
                 ]
               },
@@ -7404,7 +8087,8 @@
                         "type": "CallSite[]"
                       }
                     ],
-                    "returnType": "any"
+                    "returnType": "any",
+                    "typeParams": []
                   }
                 ]
               }
@@ -7414,7 +8098,8 @@
                 "optional": false,
                 "type": "number"
               }
-            }
+            },
+            "typeParams": []
           },
           "DeepLinkState": {
             "hasValue": false,
@@ -7432,7 +8117,8 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "typeParams": []
           },
           "buildDeepLinkUrl": {
             "hasValue": true,
@@ -7459,7 +8145,8 @@
                     "type": "\"hash\" | \"query\""
                   }
                 ],
-                "returnType": "string"
+                "returnType": "string",
+                "typeParams": []
               }
             ]
           },
@@ -7478,7 +8165,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "DeepLinkState"
+                "returnType": "DeepLinkState",
+                "typeParams": []
               }
             ]
           },
@@ -7497,7 +8185,8 @@
                     "type": "{ name: string; uri: `ui://${string}`; snapshot: AppHtmlSnapshot; }"
                   }
                 ],
-                "returnType": "AppSurface"
+                "returnType": "AppSurface",
+                "typeParams": []
               }
             ]
           },
@@ -7516,7 +8205,8 @@
                     "type": "DeepLinkState"
                   }
                 ],
-                "returnType": "string"
+                "returnType": "string",
+                "typeParams": []
               }
             ]
           },
@@ -7535,7 +8225,8 @@
                     "type": "string"
                   }
                 ],
-                "returnType": "DeepLinkState"
+                "returnType": "DeepLinkState",
+                "typeParams": []
               }
             ]
           },
@@ -7554,13 +8245,20 @@
                     "type": "AppHtmlSource"
                   }
                 ],
-                "returnType": "AppHtmlSnapshot"
+                "returnType": "AppHtmlSnapshot",
+                "typeParams": []
               }
             ]
           }
-        }
+        },
+        "hasRuntime": true,
+        "hasTypes": true
       },
       "./testing": {
+        "conditions": [
+          "import",
+          "types"
+        ],
         "exports": {
           "hostFixtures": {
             "hasValue": true,
@@ -7574,7 +8272,8 @@
                 "optional": false,
                 "type": "HostProfile[]"
               }
-            }
+            },
+            "type": "{ profiles: HostProfile[]; precedence: readonly [\"explicit\", \"host\", \"capability\", \"fallback\"]; }"
           },
           "mcpFixtures": {
             "hasValue": true,
@@ -7608,7 +8307,8 @@
                 "optional": false,
                 "type": "StatelessRequest"
               }
-            }
+            },
+            "type": "{ discover: StatelessRequest & { method: \"server/discover\"; }; initialize: InitializeRequest; initializeResult: InitializeResult; discoverResult: DiscoverResult; call: StatelessRequest; inputRequired: InputRequiredResult; retry: StatelessRequest; }"
           },
           "surfaceFixtures": {
             "hasValue": true,
@@ -7630,9 +8330,12 @@
                 "optional": false,
                 "type": "string"
               }
-            }
+            },
+            "type": "{ mimeType: string; maxResourceBytes: number; maxToolResultBytes: number; cspCases: CspCase[]; }"
           }
-        }
+        },
+        "hasRuntime": true,
+        "hasTypes": true
       }
     }
   }

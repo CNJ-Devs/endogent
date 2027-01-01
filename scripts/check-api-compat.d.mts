@@ -1,4 +1,6 @@
 export type TsAsyncMode = "sync" | "async" | "mixed";
+export type TsConstructorAccess = "public" | "protected" | "private";
+export type TsTypePredicateKind = "this" | "identifier" | "asserts_this" | "asserts_identifier";
 
 export interface TsParamInfo {
   optional: boolean;
@@ -6,18 +8,34 @@ export interface TsParamInfo {
   type: string;
 }
 
+export interface TsTypeParamInfo {
+  name: string;
+  constraint: string | null;
+  hasDefault: boolean;
+}
+
+export interface TsTypePredicateInfo {
+  kind: TsTypePredicateKind;
+  parameterIndex?: number;
+  type: string | null;
+}
+
 export interface TsSignature {
   asyncMode: TsAsyncMode;
   minArgs: number;
   maxArgs: number | null;
   params: TsParamInfo[];
+  typeParams: TsTypeParamInfo[];
   returnType: string;
+  typePredicate?: TsTypePredicateInfo;
 }
 
 export interface TsConstructorSignature {
+  access: TsConstructorAccess;
   minArgs: number;
   maxArgs: number | null;
   params: TsParamInfo[];
+  typeParams: TsTypeParamInfo[];
 }
 
 export interface TsPropertyInfo {
@@ -33,11 +51,14 @@ export interface TsMethodInfo {
 
 export type TsUnionVariant =
   | { kind: "type"; type: string }
-  | { kind: "object"; properties: Record<string, TsPropertyInfo> };
+  | { kind: "object"; properties: Record<string, TsPropertyInfo> }
+  | { kind: "callable"; signatures: TsSignature[]; properties?: Record<string, TsPropertyInfo> };
 
 export interface TsSymbolEntry {
   kind: "function" | "class" | "interface" | "type" | "enum" | "variable" | "namespace";
   hasValue: boolean;
+  isAbstract?: boolean;
+  typeParams?: TsTypeParamInfo[];
   signatures?: TsSignature[];
   constructors?: TsConstructorSignature[];
   properties?: Record<string, TsPropertyInfo>;
@@ -51,6 +72,9 @@ export interface TsSymbolEntry {
 }
 
 export interface TsSubpathSurface {
+  conditions: string[];
+  hasRuntime: boolean;
+  hasTypes: boolean;
   exports: Record<string, TsSymbolEntry>;
 }
 
