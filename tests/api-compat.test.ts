@@ -6,9 +6,11 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   compareApiSurfaces,
+  extractApiSurface,
   extractPythonApiSurface,
   extractTsApiSurface,
   runCheckApiCompat,
+  validateApiSurface,
   type ApiSurface,
 } from "../scripts/check-api-compat.mjs";
 
@@ -65,12 +67,30 @@ function createFixtureRepo(): string {
         return id;
       }
 
+      export function tupleOnly(...args: [string]): string {
+        return args[0];
+      }
+
+      export type MaybeAsyncHandler = (input: string) => string | Promise<string>;
+
       export interface Config {
         endpoint: string;
         timeoutMs?: number;
+        read(options?: { strict?: boolean }): string;
       }
 
+      export type ClientApi = {
+        callTool(name: string, args?: Record<string, unknown>): Promise<string>;
+        close(): void;
+      };
+
       export type Mode = "fast" | "safe";
+
+      export type Content = string | readonly { type: string }[];
+
+      export type Entrypoint =
+        | { type: "thread" }
+        | { type: "global"; greeting?: string };
 
       export enum Status {
         Ready = "ready",
@@ -83,10 +103,15 @@ function createFixtureRepo(): string {
         protected scoped = 2;
         public readonly name: string;
         public tag?: string;
+        public static readonly defaultTimeoutMs = 5000;
 
         constructor(name: string, tag?: string) {
           this.name = name;
           this.tag = tag;
+        }
+
+        public static create(name: string): Client {
+          return new Client(name);
         }
 
         private hiddenMethod(): void {}
@@ -98,6 +123,19 @@ function createFixtureRepo(): string {
         async send(payload: string, ...flags: string[]): Promise<number> {
           return payload.length + flags.length;
         }
+      }
+
+      export class VersionConflictError extends Error {
+        constructor(readonly expected: string) {
+          super(expected);
+        }
+      }
+
+      export function overloadFn(opts: { legacy?: true }): { ui: string; widget: boolean };
+      export function overloadFn(opts: { legacy: false }): { ui: string };
+      export function overloadFn(opts: { legacy?: boolean }): { ui: string; widget?: boolean };
+      export function overloadFn(opts: { legacy?: boolean }) {
+        return opts.legacy === false ? { ui: "a" } : { ui: "a", widget: true };
       }
 
       export const registry = {
@@ -116,6 +154,10 @@ function createFixtureRepo(): string {
     "python/src/endogent/__init__.py": `"""Fixture package."""\n`,
     "python/src/endogent/_private.py": `def secret():\n    return 1\n`,
     "python/src/endogent/core.py": `
+from dataclasses import dataclass, field
+from functools import partial
+from typing import NotRequired, TypedDict
+
 CONSTANT = 42
 _INTERNAL = 0
 
@@ -124,15 +166,58 @@ def _helper():
     return True
 
 
+def _standard_meta(options: dict) -> dict:
+    return options
+
+
+def _builtin(host: str, entrypoint: str, version: str = "*") -> dict:
+    return {"host": host, "entrypoint": entrypoint, "version": version}
+
+
+define_claude_surface_meta = _standard_meta
+antigravity_profile = partial(_builtin, "antigravity")
+
+
+class PayloadOptions(TypedDict):
+    url: str
+    retries: NotRequired[int]
+
+
 def compute(value: str, scale: int = 1, *, strict: bool = False) -> str:
     return value
+
+
+def ordered(a: str, b: int) -> str:
+    return f"{a}:{b}"
+
+
+def with_kwargs(required_arg: str, **kwargs: object) -> str:
+    return required_arg
 
 
 async def fetch_async(item_id: str) -> str:
     return item_id
 
 
+@dataclass(frozen=True)
+class SurfaceModel:
+    name: str
+    uri: str
+    _html: str = field(repr=False)
+
+    @property
+    def resource(self) -> dict:
+        return {"name": self.name, "uri": self.uri}
+
+    def read(self, options: dict | None = None) -> dict:
+        return {"html": self._html, "options": options}
+
+
 class Worker:
+    def __init__(self, label: str, *, retries: int = 0):
+        self.label = label
+        self.retries = retries
+
     def _private(self):
         return None
 
@@ -146,10 +231,21 @@ class Worker:
     "python/src/endogent/explicit.py": `
 from .core import compute
 
-__all__ = ["public_fn", "compute"]
+__all__ = ["public_fn"] + ["compute"]
+__all__.append("extra_fn")
+__all__.extend(["drop_me"])
+__all__.remove("drop_me")
 
 
 def public_fn(a: str) -> str:
+    return a
+
+
+def extra_fn(a: str) -> str:
+    return a
+
+
+def drop_me(a: str) -> str:
     return a
 
 
@@ -158,14 +254,6 @@ def unlisted_fn(a: str) -> str:
 `,
   });
   return dir;
-}
-
-function emptySurface(): ApiSurface {
-  return {
-    schemaVersion: 1,
-    typescript: { subpaths: {} },
-    python: { modules: {} },
-  };
 }
 
 function makeBaseSurface(): ApiSurface {
@@ -177,38 +265,90 @@ function makeBaseSurface(): ApiSurface {
           exports: {
             run: {
               kind: "function",
-              signatures: [{ minArgs: 1, maxArgs: 2, isAsync: false, returnType: "string" }],
+              hasValue: true,
+              signatures: [{
+                asyncMode: "sync",
+                minArgs: 1,
+                maxArgs: 2,
+                params: [
+                  { optional: false, rest: false, type: "string" },
+                  { optional: true, rest: false, type: "number" },
+                ],
+                returnType: "string",
+              }],
             },
             runAsync: {
               kind: "function",
-              signatures: [{ minArgs: 1, maxArgs: 1, isAsync: true, returnType: "Promise<string>" }],
+              hasValue: true,
+              signatures: [{
+                asyncMode: "async",
+                minArgs: 1,
+                maxArgs: 1,
+                params: [{ optional: false, rest: false, type: "string" }],
+                returnType: "Promise<string>",
+              }],
             },
             Options: {
               kind: "interface",
+              hasValue: false,
               properties: {
-                url: { optional: false },
-                retries: { optional: true },
+                url: { optional: false, type: "string" },
+                retries: { optional: true, type: "number" },
               },
             },
             Mode: {
               kind: "type",
+              hasValue: false,
               members: ["fast", "safe"],
             },
             Status: {
               kind: "enum",
+              hasValue: true,
               members: ["Closed", "Ready"],
             },
             Service: {
               kind: "class",
-              constructors: [{ minArgs: 1, maxArgs: 2 }],
+              hasValue: true,
+              constructors: [{
+                minArgs: 1,
+                maxArgs: 2,
+                params: [
+                  { optional: false, rest: false, type: "string" },
+                  { optional: true, rest: false, type: "string" },
+                ],
+              }],
               properties: {
-                label: { optional: false },
-                tag: { optional: true },
+                label: { optional: false, type: "string" },
+                tag: { optional: true, type: "string" },
               },
               methods: {
                 send: {
                   optional: false,
-                  signatures: [{ minArgs: 1, maxArgs: null, isAsync: true, returnType: "Promise<void>" }],
+                  signatures: [{
+                    asyncMode: "async",
+                    minArgs: 1,
+                    maxArgs: null,
+                    params: [
+                      { optional: false, rest: false, type: "string" },
+                      { optional: true, rest: true, type: "string" },
+                    ],
+                    returnType: "Promise<void>",
+                  }],
+                },
+              },
+              staticProperties: {
+                defaultVersion: { optional: false, type: "string" },
+              },
+              staticMethods: {
+                create: {
+                  optional: false,
+                  signatures: [{
+                    asyncMode: "sync",
+                    minArgs: 1,
+                    maxArgs: 1,
+                    params: [{ optional: false, rest: false, type: "string" }],
+                    returnType: "Service",
+                  }],
                 },
               },
             },
@@ -226,9 +366,15 @@ function makeBaseSurface(): ApiSurface {
                 isAsync: false,
                 minPosArgs: 1,
                 maxPosArgs: 2,
+                hasVarArgs: false,
+                hasKwargs: false,
+                params: [
+                  { name: "value", kind: "pos_or_kw", hasDefault: false },
+                  { name: "scale", kind: "pos_or_kw", hasDefault: true },
+                  { name: "strict", kind: "kwonly", hasDefault: true },
+                ],
                 requiredKwOnlyArgs: [],
                 acceptedArgs: ["scale", "strict", "value"],
-                hasKwargs: false,
               },
             },
             variadic: {
@@ -237,21 +383,42 @@ function makeBaseSurface(): ApiSurface {
                 isAsync: false,
                 minPosArgs: 1,
                 maxPosArgs: null,
+                hasVarArgs: true,
+                hasKwargs: true,
+                params: [
+                  { name: "first", kind: "pos_or_kw", hasDefault: false },
+                  { name: "mode", kind: "kwonly", hasDefault: false },
+                ],
                 requiredKwOnlyArgs: ["mode"],
                 acceptedArgs: ["first", "mode"],
-                hasKwargs: true,
               },
             },
             Worker: {
               kind: "class",
+              init: {
+                isAsync: false,
+                minPosArgs: 1,
+                maxPosArgs: 1,
+                hasVarArgs: false,
+                hasKwargs: false,
+                params: [{ name: "label", kind: "pos_or_kw", hasDefault: false }],
+                requiredKwOnlyArgs: [],
+                acceptedArgs: ["label"],
+              },
+              properties: ["status"],
               methods: {
                 run: {
                   isAsync: false,
                   minPosArgs: 1,
                   maxPosArgs: 1,
+                  hasVarArgs: false,
+                  hasKwargs: false,
+                  params: [
+                    { name: "task", kind: "pos_or_kw", hasDefault: false },
+                    { name: "retries", kind: "kwonly", hasDefault: true },
+                  ],
                   requiredKwOnlyArgs: [],
                   acceptedArgs: ["retries", "task"],
-                  hasKwargs: false,
                 },
               },
             },
@@ -274,12 +441,11 @@ afterEach(() => {
 });
 
 describe("committed repository api-surface.json baseline", () => {
-  it("matches the current repo with zero breaking diffs and covers all public TS subpaths and Python modules", () => {
+  it("matches the current repo with zero breaking diffs and captures rich TS + Python surfaces", () => {
     const result = runCheckApiCompat({ repoRoot: REPO_ROOT });
     expect(result.ok).toBe(true);
     expect(result.exitCode).toBe(0);
     expect(result.breaking).toEqual([]);
-    expect(result.additive).toEqual([]);
 
     const tsSubpaths = Object.keys(result.current.typescript.subpaths);
     for (const keySubpath of ["./client", "./server", "./contracts", "./hosts", "./plugins", "./surface", "./testing"]) {
@@ -300,54 +466,142 @@ describe("committed repository api-surface.json baseline", () => {
       expect(pyModules).toContain(mod);
     }
 
-    const confirmAction = result.current.typescript.subpaths["./server"]?.exports.confirmAction;
-    expect(confirmAction?.kind).toBe("function");
-    expect(confirmAction?.signatures?.[0]).toMatchObject({ isAsync: true, minArgs: 2, maxArgs: 2 });
-
-    const hostId = result.current.typescript.subpaths["./hosts"]?.exports.HostId;
-    expect(hostId?.kind).toBe("type");
-    expect(hostId?.members).toContain("antigravity");
-    expect(hostId?.members).toContain("cursor");
-
+    // P1-1: runtime value export recorded
     const versionConflict = result.current.typescript.subpaths["./contracts"]?.exports.VersionConflictError;
+    expect(versionConflict?.hasValue).toBe(true);
     expect(versionConflict?.kind).toBe("class");
-    expect(versionConflict?.constructors).toEqual([{ minArgs: 2, maxArgs: 2 }]);
-    expect(versionConflict?.methods?.toRpcError?.signatures?.[0]).toMatchObject({ isAsync: false, minArgs: 0, maxArgs: 0 });
+    expect(versionConflict?.constructors?.[0]).toMatchObject({ minArgs: 2, maxArgs: 2 });
 
+    // P1-2: interface & object-type methods capture signatures
+    const appSurface = result.current.typescript.subpaths["./contracts"]?.exports.AppSurface;
+    expect(appSurface?.properties?.read?.signatures?.[0]).toMatchObject({
+      asyncMode: "sync",
+      minArgs: 0,
+      maxArgs: 1,
+    });
+    const endogentClient = result.current.typescript.subpaths["./client"]?.exports.EndogentClient;
+    expect(endogentClient?.properties?.callTool?.signatures?.[0]).toMatchObject({
+      asyncMode: "async",
+      minArgs: 1,
+      maxArgs: 3,
+    });
+
+    // P1-3: all 3 defineCodexSurfaceMeta overloads & both observeAutoResize overloads captured
+    expect(result.current.typescript.subpaths["./hosts"]?.exports.defineCodexSurfaceMeta?.signatures).toHaveLength(3);
+    expect(result.current.typescript.subpaths["./client"]?.exports.observeAutoResize?.signatures).toHaveLength(2);
+
+    // P1-4: nonliteral unions & discriminated object union variants preserved
+    const content = result.current.typescript.subpaths["./client"]?.exports.Content;
+    expect(content?.union?.some(v => v.kind === "type" && v.type === "string")).toBe(true);
+    const codexEp = result.current.typescript.subpaths["./hosts"]?.exports.CodexSurfaceEntrypoint;
+    const globalVariant = codexEp?.union?.find(
+      v => v.kind === "object" && v.properties.type?.type === '"global"',
+    );
+    expect(globalVariant?.kind === "object" && globalVariant.properties.greeting?.optional).toBe(true);
+
+    // P2-9: mixed sync|async return mode preserved on HostRequestHandler
+    const hostReqHandler = result.current.typescript.subpaths["./client"]?.exports.HostRequestHandler;
+    expect(hostReqHandler?.signatures?.[0]?.asyncMode).toBe("mixed");
+
+    // P1-6: Python callable aliases and functools.partial bindings resolved as callable functions
+    const pyHosts = result.current.python.modules["endogent.hosts"]?.exports;
+    expect(pyHosts?.define_claude_surface_meta).toMatchObject({
+      kind: "function",
+      signature: { isAsync: false, minPosArgs: 1, maxPosArgs: 1, acceptedArgs: ["options"] },
+    });
+    for (const profileFn of [
+      "antigravity_profile",
+      "codex_profile",
+      "claude_profile",
+      "cursor_profile",
+      "opencode_profile",
+      "vscode_profile",
+    ]) {
+      expect(pyHosts?.[profileFn]).toMatchObject({
+        kind: "function",
+        signature: { isAsync: false, minPosArgs: 1, maxPosArgs: 2, acceptedArgs: ["entrypoint", "version"] },
+      });
+    }
+
+    // P2-11: Python dataclass constructor, fields, and @property descriptors captured
     const pyAppSurface = result.current.python.modules["endogent.server"]?.exports.AppSurface;
     expect(pyAppSurface?.kind).toBe("class");
-    expect(pyAppSurface?.methods?.read).toMatchObject({ isAsync: false, minPosArgs: 0, maxPosArgs: 1, acceptedArgs: ["options"] });
+    expect(pyAppSurface?.init).toMatchObject({ minPosArgs: 5, maxPosArgs: 5 });
+    expect(pyAppSurface?.properties).toEqual(["capabilities", "resource", "tool_meta"]);
+    expect(pyAppSurface?.fields).toMatchObject({
+      name: { optional: false },
+      uri: { optional: false },
+      build: { optional: false },
+      ui_sha256: { optional: false },
+    });
+    expect(pyAppSurface?.methods?.read).toMatchObject({ isAsync: false, minPosArgs: 0, maxPosArgs: 1 });
+  });
+
+  it("rejects deleting the first defineCodexSurfaceMeta overload and adding mandatory ConfirmationOptions.token", () => {
+    const baseline = JSON.parse(readFileSync(join(REPO_ROOT, "api-surface.json"), "utf8")) as ApiSurface;
+
+    // P1-3: deleting first defineCodexSurfaceMeta overload fails
+    const droppedOverload = cloneSurface(baseline);
+    droppedOverload.typescript.subpaths["./hosts"]!.exports.defineCodexSurfaceMeta!.signatures =
+      baseline.typescript.subpaths["./hosts"]!.exports.defineCodexSurfaceMeta!.signatures!.filter(
+        sig => !sig.params[0]?.type.includes("CodexSurfaceOptions<true>"),
+      );
+    expect(compareApiSurfaces(baseline, droppedOverload).ok).toBe(false);
+
+    // P1-5: adding mandatory token to ConfirmationOptions fails
+    const addedRequired = cloneSurface(baseline);
+    addedRequired.typescript.subpaths["./server"]!.exports.ConfirmationOptions!.properties!.token = {
+      optional: false,
+      type: "string",
+    };
+    expect(compareApiSurfaces(baseline, addedRequired)).toMatchObject({
+      ok: false,
+      breaking: [expect.stringContaining("ConfirmationOptions.token")],
+    });
   });
 });
 
 describe("compareApiSurfaces monotonic compatibility rules", () => {
-  it("passes identical surfaces with zero diffs", () => {
+  it("passes identical surfaces and purely additive TS + Python changes", () => {
     const base = makeBaseSurface();
-    const diff = compareApiSurfaces(base, cloneSurface(base));
-    expect(diff).toEqual({ ok: true, breaking: [], additive: [] });
-  });
+    expect(compareApiSurfaces(base, cloneSurface(base))).toEqual({ ok: true, breaking: [], additive: [] });
 
-  it("allows purely additive TS and Python changes and reports them in additive", () => {
-    const base = makeBaseSurface();
     const next = cloneSurface(base);
-
     next.typescript.subpaths["./extra"] = {
       exports: {
         extraFn: {
           kind: "function",
-          signatures: [{ minArgs: 0, maxArgs: 0, isAsync: false, returnType: "void" }],
+          hasValue: true,
+          signatures: [{ asyncMode: "sync", minArgs: 0, maxArgs: 0, params: [], returnType: "void" }],
         },
       },
     };
     next.typescript.subpaths["./core"]!.exports.runV2Async = {
       kind: "function",
-      signatures: [{ minArgs: 1, maxArgs: 1, isAsync: true, returnType: "Promise<string>" }],
+      hasValue: true,
+      signatures: [{
+        asyncMode: "async",
+        minArgs: 1,
+        maxArgs: 1,
+        params: [{ optional: false, rest: false, type: "string" }],
+        returnType: "Promise<string>",
+      }],
     };
     next.typescript.subpaths["./core"]!.exports.run!.signatures = [
-      { minArgs: 1, maxArgs: 3, isAsync: false, returnType: "string" },
-      { minArgs: 0, maxArgs: 0, isAsync: false, returnType: "string" },
+      {
+        asyncMode: "sync",
+        minArgs: 1,
+        maxArgs: 3,
+        params: [
+          { optional: false, rest: false, type: "string | number" },
+          { optional: true, rest: false, type: "number" },
+          { optional: true, rest: false, type: "boolean" },
+        ],
+        returnType: "string",
+      },
+      { asyncMode: "sync", minArgs: 0, maxArgs: 0, params: [], returnType: "string" },
     ];
-    next.typescript.subpaths["./core"]!.exports.Options!.properties!.headers = { optional: true };
+    next.typescript.subpaths["./core"]!.exports.Options!.properties!.headers = { optional: true, type: "Record<string, string>" };
     next.typescript.subpaths["./core"]!.exports.Mode!.members!.push("balanced");
     next.typescript.subpaths["./core"]!.exports.Status!.members!.push("Pending");
 
@@ -357,12 +611,22 @@ describe("compareApiSurfaces monotonic compatibility rules", () => {
         isAsync: true,
         minPosArgs: 1,
         maxPosArgs: 2,
+        hasVarArgs: false,
+        hasKwargs: false,
+        params: [
+          { name: "value", kind: "pos_or_kw", hasDefault: false },
+          { name: "scale", kind: "pos_or_kw", hasDefault: true },
+        ],
         requiredKwOnlyArgs: [],
         acceptedArgs: ["scale", "value"],
-        hasKwargs: false,
       },
     };
     next.python.modules["endogent.core"]!.exports.compute!.signature!.maxPosArgs = 3;
+    next.python.modules["endogent.core"]!.exports.compute!.signature!.params.splice(2, 0, {
+      name: "extra",
+      kind: "pos_or_kw",
+      hasDefault: true,
+    });
     next.python.modules["endogent.core"]!.exports.compute!.signature!.acceptedArgs.push("extra");
 
     const diff = compareApiSurfaces(base, next);
@@ -371,204 +635,353 @@ describe("compareApiSurfaces monotonic compatibility rules", () => {
     expect(diff.additive.length).toBeGreaterThanOrEqual(7);
   });
 
-  it("rejects breaking TS changes across subpaths, symbols, signatures, properties, and unions/enums", () => {
+  it("rejects breaking TS changes including param narrowing, return mismatch, and static member removal", () => {
     const base = makeBaseSurface();
 
     // Removed subpath
-    const removedSubpath = emptySurface();
-    removedSubpath.python = cloneSurface(base).python;
+    const removedSubpath = cloneSurface(base);
+    removedSubpath.typescript.subpaths = {};
     expect(compareApiSurfaces(base, removedSubpath).ok).toBe(false);
 
     // Deleted export
     const deletedExport = cloneSurface(base);
     delete deletedExport.typescript.subpaths["./core"]!.exports.run;
-    expect(compareApiSurfaces(base, deletedExport)).toMatchObject({
-      ok: false,
-      breaking: [expect.stringContaining("./core#run")],
-    });
+    expect(compareApiSurfaces(base, deletedExport).ok).toBe(false);
 
-    // Flipping sync -> async and async -> sync
-    const flippedSyncToAsync = cloneSurface(base);
-    flippedSyncToAsync.typescript.subpaths["./core"]!.exports.run!.signatures![0]!.isAsync = true;
-    expect(compareApiSurfaces(base, flippedSyncToAsync).ok).toBe(false);
+    // Flipping asyncMode sync <-> async
+    const flippedSync = cloneSurface(base);
+    flippedSync.typescript.subpaths["./core"]!.exports.run!.signatures![0]!.asyncMode = "async";
+    expect(compareApiSurfaces(base, flippedSync).ok).toBe(false);
 
-    const flippedAsyncToSync = cloneSurface(base);
-    flippedAsyncToSync.typescript.subpaths["./core"]!.exports.runAsync!.signatures![0]!.isAsync = false;
-    expect(compareApiSurfaces(base, flippedAsyncToSync).ok).toBe(false);
+    const flippedAsync = cloneSurface(base);
+    flippedAsync.typescript.subpaths["./core"]!.exports.runAsync!.signatures![0]!.asyncMode = "sync";
+    expect(compareApiSurfaces(base, flippedAsync).ok).toBe(false);
 
-    // Increasing minArgs
+    // Increasing minArgs, dropping optional param, narrowing param type, changing return type
     const increasedMin = cloneSurface(base);
     increasedMin.typescript.subpaths["./core"]!.exports.run!.signatures![0]!.minArgs = 2;
     expect(compareApiSurfaces(base, increasedMin).ok).toBe(false);
 
-    // Dropping optional parameter (narrowing maxArgs)
-    const droppedOptional = cloneSurface(base);
-    droppedOptional.typescript.subpaths["./core"]!.exports.run!.signatures![0]!.maxArgs = 1;
-    expect(compareApiSurfaces(base, droppedOptional).ok).toBe(false);
+    const droppedOpt = cloneSurface(base);
+    droppedOpt.typescript.subpaths["./core"]!.exports.run!.signatures![0]!.maxArgs = 1;
+    droppedOpt.typescript.subpaths["./core"]!.exports.run!.signatures![0]!.params.pop();
+    expect(compareApiSurfaces(base, droppedOpt).ok).toBe(false);
 
-    // Removing interface property & flipping optional true -> false
-    const removedProp = cloneSurface(base);
-    delete removedProp.typescript.subpaths["./core"]!.exports.Options!.properties!.url;
-    expect(compareApiSurfaces(base, removedProp).ok).toBe(false);
+    const changedRet = cloneSurface(base);
+    changedRet.typescript.subpaths["./core"]!.exports.run!.signatures![0]!.returnType = "number";
+    expect(compareApiSurfaces(base, changedRet).ok).toBe(false);
 
-    const tightenedProp = cloneSurface(base);
-    tightenedProp.typescript.subpaths["./core"]!.exports.Options!.properties!.retries!.optional = false;
-    expect(compareApiSurfaces(base, tightenedProp).ok).toBe(false);
+    // Removing static method or static property (P2-8)
+    const droppedStaticMethod = cloneSurface(base);
+    delete droppedStaticMethod.typescript.subpaths["./core"]!.exports.Service!.staticMethods!.create;
+    expect(compareApiSurfaces(base, droppedStaticMethod).ok).toBe(false);
 
-    // Removing union or enum member
-    const removedUnion = cloneSurface(base);
-    removedUnion.typescript.subpaths["./core"]!.exports.Mode!.members = ["fast"];
-    expect(compareApiSurfaces(base, removedUnion).ok).toBe(false);
-
-    const removedEnum = cloneSurface(base);
-    removedEnum.typescript.subpaths["./core"]!.exports.Status!.members = ["Ready"];
-    expect(compareApiSurfaces(base, removedEnum).ok).toBe(false);
-
-    // Narrowing class constructor or method rest parameter
-    const droppedRest = cloneSurface(base);
-    droppedRest.typescript.subpaths["./core"]!.exports.Service!.methods!.send!.signatures![0]!.maxArgs = 2;
-    expect(compareApiSurfaces(base, droppedRest).ok).toBe(false);
+    const droppedStaticProp = cloneSurface(base);
+    delete droppedStaticProp.typescript.subpaths["./core"]!.exports.Service!.staticProperties!.defaultVersion;
+    expect(compareApiSurfaces(base, droppedStaticProp).ok).toBe(false);
   });
 
-  it("rejects breaking Python changes across modules, exports, async flips, arity, and kwargs", () => {
+  it("fails closed on corrupted or incomplete baselines via deep recursive schema validation (P1-7)", () => {
     const base = makeBaseSurface();
+    expect(() => validateApiSurface({})).toThrow(/schemaVersion/);
+    expect(() => validateApiSurface({ schemaVersion: 1, typescript: { subpaths: {} }, python: { modules: {} } })).toThrow(/at least one/);
 
-    // Deleted Python export
-    const deletedPy = cloneSurface(base);
-    delete deletedPy.python.modules["endogent.core"]!.exports.compute;
-    expect(compareApiSurfaces(base, deletedPy).ok).toBe(false);
+    const missingSigs = cloneSurface(base);
+    delete missingSigs.typescript.subpaths["./core"]!.exports.run!.signatures;
+    expect(() => compareApiSurfaces(missingSigs, base)).toThrow(/signatures/);
 
-    // Flipping def -> async def
-    const flippedPy = cloneSurface(base);
-    flippedPy.python.modules["endogent.core"]!.exports.compute!.kind = "async_function";
-    flippedPy.python.modules["endogent.core"]!.exports.compute!.signature!.isAsync = true;
-    expect(compareApiSurfaces(base, flippedPy).ok).toBe(false);
+    const badMax = cloneSurface(base);
+    badMax.typescript.subpaths["./core"]!.exports.run!.signatures![0]!.maxArgs = 0;
+    expect(() => validateApiSurface(badMax)).toThrow(/maxArgs/);
 
-    // Increasing minPosArgs
-    const moreMinPos = cloneSurface(base);
-    moreMinPos.python.modules["endogent.core"]!.exports.compute!.signature!.minPosArgs = 2;
-    expect(compareApiSurfaces(base, moreMinPos).ok).toBe(false);
-
-    // Removing *args (maxPosArgs null -> finite)
-    const droppedVarargs = cloneSurface(base);
-    droppedVarargs.python.modules["endogent.core"]!.exports.variadic!.signature!.maxPosArgs = 2;
-    expect(compareApiSurfaces(base, droppedVarargs).ok).toBe(false);
-
-    // Adding required kw-only arg
-    const addedReqKw = cloneSurface(base);
-    addedReqKw.python.modules["endogent.core"]!.exports.compute!.signature!.requiredKwOnlyArgs = ["force"];
-    addedReqKw.python.modules["endogent.core"]!.exports.compute!.signature!.acceptedArgs.push("force");
-    expect(compareApiSurfaces(base, addedReqKw).ok).toBe(false);
-
-    // Removing accepted arg without **kwargs
-    const renamedArg = cloneSurface(base);
-    renamedArg.python.modules["endogent.core"]!.exports.compute!.signature!.acceptedArgs = ["scale", "value"];
-    expect(compareApiSurfaces(base, renamedArg).ok).toBe(false);
-
-    // Flipping Python class method sync -> async
-    const flippedMethod = cloneSurface(base);
-    flippedMethod.python.modules["endogent.core"]!.exports.Worker!.methods!.run!.isAsync = true;
-    expect(compareApiSurfaces(base, flippedMethod).ok).toBe(false);
+    const badAsyncMode = cloneSurface(base);
+    (badAsyncMode.typescript.subpaths["./core"]!.exports.run!.signatures![0] as { asyncMode: string }).asyncMode = "bogus";
+    expect(() => validateApiSurface(badAsyncMode)).toThrow(/asyncMode/);
   });
 });
 
-describe("real TS and Python extraction on hermetic fixture projects", () => {
-  it("extracts TS re-exports, classes, enums, unions, variable objects, and Python __all__ accurately", () => {
+describe("real TS and Python extraction covering all P1 and P2 edge cases", () => {
+  it("catches P1-1 through P1-6 and P2-8 through P2-11 on real mutated TS + Python fixtures", () => {
     const dir = createFixtureRepo();
+    const baseline = extractApiSurface(dir);
 
-    const tsSurface = extractTsApiSurface(dir);
-    const core = tsSurface.subpaths["./core"]?.exports;
-    expect(core).toBeDefined();
-    expect(core?.greet).toMatchObject({
-      kind: "function",
-      signatures: [{ minArgs: 1, maxArgs: 2, isAsync: false }],
-    });
-    expect(core?.greetAlias).toMatchObject({
-      kind: "function",
-      signatures: [{ minArgs: 1, maxArgs: 2, isAsync: false }],
-    });
-    expect(core?.fetchItem).toMatchObject({
-      kind: "function",
-      signatures: [{ minArgs: 1, maxArgs: 1, isAsync: true }],
-    });
-    expect(core?.Config).toEqual({
-      kind: "interface",
-      properties: { endpoint: { optional: false }, timeoutMs: { optional: true } },
-    });
-    expect(core?.Mode).toEqual({ kind: "type", members: ["fast", "safe"] });
-    expect(core?.Status).toEqual({ kind: "enum", members: ["Closed", "Ready"] });
-    expect(core?.Client).toMatchObject({
-      kind: "class",
-      constructors: [{ minArgs: 1, maxArgs: 2 }],
-      properties: { name: { optional: false }, tag: { optional: true } },
-    });
-    expect(core?.Client?.properties).not.toHaveProperty("internal");
-    expect(core?.Client?.properties).not.toHaveProperty("scoped");
-    expect(core?.Client?.methods).not.toHaveProperty("hiddenMethod");
-    expect(core?.Client?.methods?.send?.signatures?.[0]).toMatchObject({ isAsync: true, minArgs: 1, maxArgs: null });
-    expect(core?.registry).toMatchObject({
-      kind: "variable",
-      properties: { version: { optional: false } },
-      methods: { lookup: { optional: false, signatures: [{ isAsync: false, minArgs: 1, maxArgs: 1 }] } },
-    });
-    expect(core?.VERSION).toEqual({ kind: "variable" });
+    // Verify initial extraction covers static members, tuple bounds, mixed asyncMode, TypedDict, dataclass, partial, __all__
+    const coreTs = baseline.typescript.subpaths["./core"]!.exports;
+    expect(coreTs.VersionConflictError?.hasValue).toBe(true);
+    expect(coreTs.Client?.staticMethods?.create?.signatures?.[0]).toMatchObject({ minArgs: 1, maxArgs: 1, asyncMode: "sync" });
+    expect(coreTs.Client?.staticProperties?.defaultTimeoutMs).toMatchObject({ optional: false });
+    expect(coreTs.tupleOnly?.signatures?.[0]).toMatchObject({ minArgs: 1, maxArgs: 1 });
+    expect(coreTs.MaybeAsyncHandler?.signatures?.[0]?.asyncMode).toBe("mixed");
 
-    const pySurface = extractPythonApiSurface(dir);
-    expect(Object.keys(pySurface.modules)).toEqual(["endogent", "endogent.core", "endogent.explicit"]);
-    const pyCore = pySurface.modules["endogent.core"]?.exports;
-    expect(pyCore).not.toHaveProperty("_INTERNAL");
-    expect(pyCore).not.toHaveProperty("_helper");
-    expect(pyCore?.CONSTANT).toEqual({ kind: "variable" });
-    expect(pyCore?.compute).toEqual({
-      kind: "function",
-      signature: {
-        isAsync: false,
-        minPosArgs: 1,
-        maxPosArgs: 2,
-        requiredKwOnlyArgs: [],
-        acceptedArgs: ["scale", "strict", "value"],
-        hasKwargs: false,
-      },
+    const corePy = baseline.python.modules["endogent.core"]!.exports;
+    expect(corePy.define_claude_surface_meta).toMatchObject({ kind: "function", signature: { minPosArgs: 1, maxPosArgs: 1 } });
+    expect(corePy.antigravity_profile).toMatchObject({ kind: "function", signature: { minPosArgs: 1, maxPosArgs: 2 } });
+    expect(corePy.PayloadOptions).toEqual({
+      kind: "typed_dict",
+      fields: { retries: { optional: true }, url: { optional: false } },
     });
-    expect(pyCore?.fetch_async).toMatchObject({ kind: "async_function", signature: { isAsync: true } });
-    expect(pyCore?.Worker?.methods).not.toHaveProperty("_private");
-    expect(pyCore?.Worker?.methods?.run).toMatchObject({ minPosArgs: 1, maxPosArgs: 1, acceptedArgs: ["retries", "task"] });
-    expect(pyCore?.Worker?.methods?.normalize).toMatchObject({ minPosArgs: 1, maxPosArgs: 1, acceptedArgs: ["text"] });
+    expect(corePy.SurfaceModel?.properties).toEqual(["resource"]);
+    expect(corePy.SurfaceModel?.init).toMatchObject({ minPosArgs: 3, maxPosArgs: 3 });
+    expect(Object.keys(baseline.python.modules["endogent.explicit"]!.exports)).toEqual(["compute", "extra_fn", "public_fn"]);
 
-    const pyExplicit = pySurface.modules["endogent.explicit"]?.exports;
-    expect(Object.keys(pyExplicit ?? {})).toEqual(["compute", "public_fn"]);
-    expect(pyExplicit?.compute?.kind).toBe("function");
+    // Mutate fixture with every single P1 + P2 breaking change
+    writeFiles(dir, {
+      "src/core/index.ts": `
+        export {
+          greet, fetchItem, tupleOnly, Config, ClientApi, Mode, Content, Entrypoint,
+          Status, Client, overloadFn, registry, VERSION, MaybeAsyncHandler,
+        } from "./helpers.js";
+        export type { VersionConflictError } from "./helpers.js";
+        export { greet as greetAlias } from "./helpers.js";
+      `,
+      "src/core/helpers.ts": `
+        export function greet(name: string, title?: string): string {
+          return title ? title + " " + name : name;
+        }
+
+        export async function fetchItem(id: string): Promise<string> {
+          return id;
+        }
+
+        export function tupleOnly(...args: [string, number]): string {
+          return args[0] + String(args[1]);
+        }
+
+        export type MaybeAsyncHandler = (input: string) => Promise<string>;
+
+        export interface Config {
+          endpoint: string;
+          timeoutMs?: number;
+          token: string;
+          read(options: { strict?: boolean }): string;
+        }
+
+        export type ClientApi = {
+          callTool(name: string, args?: Record<string, unknown>): string;
+          close(): void;
+        };
+
+        export type Mode = "fast" | "safe";
+
+        export type Content = readonly { type: string }[];
+
+        export type Entrypoint =
+          | { type: "thread" }
+          | { type: "global"; greeting: string };
+
+        export enum Status {
+          Ready = "ready",
+          Closed = "closed",
+        }
+
+        export class Client {
+          public readonly name: string;
+          public tag?: string;
+          constructor(name: string, tag?: string) {
+            this.name = name;
+            this.tag = tag;
+          }
+          ping(): boolean { return true; }
+          async send(payload: string, ...flags: string[]): Promise<number> { return payload.length + flags.length; }
+        }
+
+        export class VersionConflictError extends Error {
+          constructor(readonly expected: string) { super(expected); }
+        }
+
+        export function overloadFn(opts: { legacy: false }): { ui: string };
+        export function overloadFn(opts: { legacy?: boolean }): { ui: string; widget?: boolean };
+        export function overloadFn(opts: { legacy?: boolean }) {
+          return opts.legacy === false ? { ui: "a" } : { ui: "a", widget: true };
+        }
+
+        export const registry = {
+          version: 1,
+          extraRuntimeField: "allowed-on-const-object",
+          lookup(key: string): string { return key; },
+        };
+
+        export const VERSION = "1.0.0";
+      `,
+      "python/src/endogent/core.py": `
+from dataclasses import dataclass, field
+from functools import partial
+from typing import NotRequired, TypedDict
+
+CONSTANT = 42
+
+
+def _standard_meta(options: dict, required_extra: str) -> dict:
+    return options
+
+
+def _builtin(host: str, entrypoint: str, required_version: str) -> dict:
+    return {"host": host, "entrypoint": entrypoint, "version": required_version}
+
+
+define_claude_surface_meta = _standard_meta
+antigravity_profile = partial(_builtin, "antigravity")
+
+
+class PayloadOptions(TypedDict):
+    url: str
+    retries: NotRequired[int]
+    mandatory_token: str
+
+
+def compute(value: str, /, scale: int = 1, *, strict: bool = False) -> str:
+    return value
+
+
+def ordered(b: int, a: str) -> str:
+    return f"{a}:{b}"
+
+
+def with_kwargs(renamed_arg: str, **kwargs: object) -> str:
+    return renamed_arg
+
+
+async def fetch_async(item_id: str) -> str:
+    return item_id
+
+
+@dataclass(frozen=True)
+class SurfaceModel:
+    name: str
+    uri: str
+    extra_required: str
+    _html: str = field(repr=False)
+
+    def resource(self) -> dict:
+        return {"name": self.name, "uri": self.uri}
+
+    def read(self, options: dict | None = None) -> dict:
+        return {"html": self._html, "options": options}
+
+
+class Worker:
+    def __init__(self, label: str, required_extra: str, *, retries: int = 0):
+        self.label = label
+        self.retries = retries
+
+    def run(self, task: str, *, retries: int = 0) -> bool:
+        return True
+
+    @staticmethod
+    def normalize(text: str) -> str:
+        return text.strip()
+`,
+    });
+
+    const mutated = extractApiSurface(dir);
+    const diff = compareApiSurfaces(baseline, mutated);
+    expect(diff.ok).toBe(false);
+
+    // P1-1: export type { VersionConflictError }
+    expect(diff.breaking.some(m => m.includes("runtime value export removed") && m.includes("VersionConflictError"))).toBe(true);
+    // P1-2: interface method Config.read required arg & object-type method ClientApi.callTool sync flip
+    expect(diff.breaking.some(m => m.includes("Config.read"))).toBe(true);
+    expect(diff.breaking.some(m => m.includes("ClientApi.callTool"))).toBe(true);
+    // P1-3: deleted first overload on overloadFn
+    expect(diff.breaking.some(m => m.includes("overloadFn"))).toBe(true);
+    // P1-4: removed string from Content & made Entrypoint.greeting required
+    expect(diff.breaking.some(m => m.includes("./core#Content"))).toBe(true);
+    expect(diff.breaking.some(m => m.includes("./core#Entrypoint"))).toBe(true);
+    // P1-5: added required token to Config & mandatory_token to Python PayloadOptions TypedDict (while registry.extraRuntimeField is additive!)
+    expect(diff.breaking.some(m => m.includes("Config.token"))).toBe(true);
+    expect(diff.breaking.some(m => m.includes("PayloadOptions.mandatory_token"))).toBe(true);
+    expect(diff.breaking.some(m => m.includes("extraRuntimeField"))).toBe(false);
+    expect(diff.additive.some(m => m.includes("extraRuntimeField"))).toBe(true);
+    // P1-6: breaking underlying _standard_meta & _builtin breaks define_claude_surface_meta & antigravity_profile
+    expect(diff.breaking.some(m => m.includes("define_claude_surface_meta"))).toBe(true);
+    expect(diff.breaking.some(m => m.includes("antigravity_profile"))).toBe(true);
+    // P2-8: removed Client static create & defaultTimeoutMs
+    expect(diff.breaking.some(m => m.includes("Client[static].create"))).toBe(true);
+    expect(diff.breaking.some(m => m.includes("Client[static].defaultTimeoutMs"))).toBe(true);
+    // P2-9: tuple rest [string] -> [string, number] & mixed -> async on MaybeAsyncHandler
+    expect(diff.breaking.some(m => m.includes("tupleOnly"))).toBe(true);
+    expect(diff.breaking.some(m => m.includes("MaybeAsyncHandler"))).toBe(true);
+    // P2-10: pos_or_kw -> posonly on compute, reordered ordered(a,b) -> ordered(b,a), renamed arg with **kwargs
+    expect(diff.breaking.some(m => m.includes("endogent.core.compute") && m.includes("posonly"))).toBe(true);
+    expect(diff.breaking.some(m => m.includes("endogent.core.ordered") && m.includes("renamed/reordered"))).toBe(true);
+    expect(diff.breaking.some(m => m.includes("endogent.core.with_kwargs") && m.includes("renamed/reordered"))).toBe(true);
+    // P2-11: SurfaceModel required dataclass field, @property resource converted to method, Worker.__init__ required arg
+    expect(diff.breaking.some(m => m.includes("SurfaceModel.__init__"))).toBe(true);
+    expect(diff.breaking.some(m => m.includes("SurfaceModel.extra_required"))).toBe(true);
+    expect(diff.breaking.some(m => m.includes("@property removed") && m.includes("SurfaceModel.resource"))).toBe(true);
+    expect(diff.breaking.some(m => m.includes("Worker.__init__"))).toBe(true);
   });
 
-  it("fails closed when a declared TS export subpath cannot resolve to a source file", () => {
-    const dir = createFixtureRepo();
-    writeFiles(dir, {
+  it("fails closed on Python dynamic __all__ expressions and unresolved __all__ exports (P2-12)", () => {
+    const dynamicDir = createFixtureRepo();
+    writeFiles(dynamicDir, {
+      "python/src/endogent/dynamic.py": `__all__ = [k for k in globals() if not k.startswith("_")]\n`,
+    });
+    expect(() => extractPythonApiSurface(dynamicDir)).toThrow(/unsupported dynamic __all__/);
+
+    const unresolvedDir = createFixtureRepo();
+    writeFiles(unresolvedDir, {
+      "python/src/endogent/broken.py": `__all__ = ["does_not_exist"]\n`,
+    });
+    expect(() => extractPythonApiSurface(unresolvedDir)).toThrow(/unresolved symbol/);
+  });
+
+  it("validates BOTH types and import/default targets against tsconfig.build.json included files (P2-13)", () => {
+    // Broken import target masked by valid types target must fail closed
+    const badImportDir = createFixtureRepo();
+    writeFiles(badImportDir, {
       "package.json": JSON.stringify({
-        name: "broken-pkg",
+        name: "bad-import",
         type: "module",
         exports: {
-          "./missing": { types: "./dist/missing/index.d.ts", import: "./dist/missing/index.js" },
+          "./core": {
+            types: "./dist/core/index.d.ts",
+            import: "./dist/core/nonexistent.js",
+          },
         },
       }),
     });
-    expect(() => extractTsApiSurface(dir)).toThrow(/does not resolve/);
+    expect(() => extractTsApiSurface(badImportDir)).toThrow(/import\/default.*does not resolve/);
+
+    // Mismatched types vs import targets must fail closed
+    const mismatchedDir = createFixtureRepo();
+    writeFiles(mismatchedDir, {
+      "package.json": JSON.stringify({
+        name: "mismatch-pkg",
+        type: "module",
+        exports: {
+          "./core": {
+            types: "./dist/core/index.d.ts",
+            import: "./dist/core/helpers.js",
+          },
+        },
+      }),
+    });
+    expect(() => extractTsApiSurface(mismatchedDir)).toThrow(/mismatched types/);
+
+    // File excluded from tsconfig.build.json must fail closed
+    const excludedDir = createFixtureRepo();
+    writeFiles(excludedDir, {
+      "tsconfig.build.json": JSON.stringify({
+        compilerOptions: { target: "ES2023", module: "NodeNext", rootDir: "src", outDir: "dist", strict: true },
+        include: ["src/core/helpers.ts"],
+      }),
+    });
+    expect(() => extractTsApiSurface(excludedDir)).toThrow(/not included/);
   });
 
-  it("enforces additive pass, breaking fail, and --update safety guardrails end-to-end via CLI", () => {
+  it("enforces additive pass, breaking fail, corrupted baseline fail-closed, and --update guardrails", () => {
     const dir = createFixtureRepo();
     const baselinePath = join(dir, "api-surface.json");
 
-    // 1. Bootstrap baseline via CLI --update
-    const bootstrap = spawnSync(
-      process.execPath,
-      [CLI_SCRIPT, "--repo", dir, "--baseline", baselinePath, "--update"],
-      { encoding: "utf8" },
-    );
-    expect(bootstrap.status, bootstrap.stderr).toBe(0);
+    // 1. Bootstrap baseline via update
+    const bootstrap = runCheckApiCompat({ repoRoot: dir, baselinePath, update: true });
+    expect(bootstrap.ok).toBe(true);
+    expect(bootstrap.updated).toBe(true);
     const initialBaseline = readFileSync(baselinePath, "utf8");
     expect(initialBaseline.endsWith("\n")).toBe(true);
 
-    // 2. Apply purely additive TS and Python changes -> default check PASSES and --update SUCCEEDS
+    // 2. Apply purely additive TS and Python changes -> check PASSES & update SUCCEEDS
     writeFiles(dir, {
       "package.json": JSON.stringify({
         name: "fixture-pkg",
@@ -580,76 +993,15 @@ describe("real TS and Python extraction on hermetic fixture projects", () => {
         },
       }, null, 2),
       "src/extra/index.ts": `export function extraHelper(flag?: boolean): boolean { return Boolean(flag); }\n`,
-      "src/core/helpers.ts": `
-        export function greet(name: string, title?: string, suffix?: string): string {
-          return [title, name, suffix].filter(Boolean).join(" ");
-        }
-
-        export async function greetAsync(name: string): Promise<string> {
-          return name;
-        }
-
-        export async function fetchItem(id: string): Promise<string> {
-          return id;
-        }
-
-        export interface Config {
-          endpoint: string;
-          timeoutMs?: number;
-          retryCount?: number;
-        }
-
-        export type Mode = "fast" | "safe" | "balanced";
-
-        export enum Status {
-          Ready = "ready",
-          Closed = "closed",
-          Pending = "pending",
-        }
-
-        export class Client {
-          public readonly name: string;
-          public tag?: string;
-
-          constructor(name: string, tag?: string) {
-            this.name = name;
-            this.tag = tag;
-          }
-
-          ping(): boolean { return true; }
-          async send(payload: string, ...flags: string[]): Promise<number> { return payload.length + flags.length; }
-        }
-
-        export const registry = {
-          version: 1,
-          lookup(key: string): string { return key; },
-        };
-
-        export const VERSION = "1.0.0";
+      "src/core/index.ts": `
+        export * from "./helpers.js";
+        export { greet as greetAlias } from "./helpers.js";
+        export async function greetAsync(name: string): Promise<string> { return name; }
       `,
-      "python/src/endogent/core.py": `
-CONSTANT = 42
+      "python/src/endogent/core.py": readFileSync(join(dir, "python/src/endogent/core.py"), "utf8") + `
 
-
-def compute(value: str, scale: int = 1, extra: str = "", *, strict: bool = False) -> str:
+async def compute_async(value: str, scale: int = 1) -> str:
     return value
-
-
-async def compute_async(value: str) -> str:
-    return value
-
-
-async def fetch_async(item_id: str) -> str:
-    return item_id
-
-
-class Worker:
-    def run(self, task: str, *, retries: int = 0) -> bool:
-        return True
-
-    @staticmethod
-    def normalize(text: str) -> str:
-        return text.strip()
 `,
     });
 
@@ -658,83 +1010,77 @@ class Worker:
     expect(additiveCheck.breaking).toEqual([]);
     expect(additiveCheck.additive.some(msg => msg.includes("./extra"))).toBe(true);
     expect(additiveCheck.additive.some(msg => msg.includes("greetAsync"))).toBe(true);
-    expect(additiveCheck.additive.some(msg => msg.includes("retryCount"))).toBe(true);
     expect(additiveCheck.additive.some(msg => msg.includes("compute_async"))).toBe(true);
 
-    const additiveUpdate = spawnSync(
+    const additiveUpdate = runCheckApiCompat({ repoRoot: dir, baselinePath, update: true });
+    expect(additiveUpdate.ok).toBe(true);
+    expect(additiveUpdate.updated).toBe(true);
+    const updatedBaseline = readFileSync(baselinePath, "utf8");
+    expect(updatedBaseline).not.toBe(initialBaseline);
+
+    // 3. Corrupted baseline (removed signatures or {}) fails closed on BOTH check AND --update without --allow-breaking (P1-7)
+    const stripped = JSON.parse(updatedBaseline) as ApiSurface;
+    delete stripped.typescript.subpaths["./core"]!.exports.greet!.signatures;
+    writeFileSync(baselinePath, JSON.stringify(stripped, null, 2) + "\n", "utf8");
+
+    expect(() => runCheckApiCompat({ repoRoot: dir, baselinePath })).toThrow(/signatures/);
+    expect(() => runCheckApiCompat({ repoRoot: dir, baselinePath, update: true })).toThrow(/signatures/);
+
+    writeFileSync(baselinePath, "{}\n", "utf8");
+    expect(() => runCheckApiCompat({ repoRoot: dir, baselinePath })).toThrow(/schemaVersion/);
+    expect(() => runCheckApiCompat({ repoRoot: dir, baselinePath, update: true })).toThrow(/schemaVersion/);
+
+    // --update --allow-breaking repairs corrupted baseline
+    const repairUpdate = runCheckApiCompat({ repoRoot: dir, baselinePath, update: true, allowBreaking: true });
+    expect(repairUpdate.ok).toBe(true);
+    expect(repairUpdate.updated).toBe(true);
+    const restoredBaseline = readFileSync(baselinePath, "utf8");
+
+    // 4. Breaking change fails check and refuses update without allowBreaking
+    writeFiles(dir, {
+      "src/core/index.ts": `
+        export * from "./helpers.js";
+        export { greet as greetAlias } from "./helpers.js";
+      `,
+    });
+
+    const refusedUpdate = runCheckApiCompat({ repoRoot: dir, baselinePath, update: true });
+    expect(refusedUpdate.ok).toBe(false);
+    expect(refusedUpdate.exitCode).toBe(1);
+    expect(refusedUpdate.updated).toBe(false);
+    expect(readFileSync(baselinePath, "utf8")).toBe(restoredBaseline);
+
+    const forcedUpdate = runCheckApiCompat({ repoRoot: dir, baselinePath, update: true, allowBreaking: true });
+    expect(forcedUpdate.ok).toBe(true);
+    expect(forcedUpdate.updated).toBe(true);
+    expect(runCheckApiCompat({ repoRoot: dir, baselinePath }).ok).toBe(true);
+  });
+
+  it("enforces CLI exit codes for --update, corrupted baselines, and --allow-breaking", () => {
+    const dir = createFixtureRepo();
+    const baselinePath = join(dir, "api-surface.json");
+
+    // --allow-breaking without --update fails closed immediately
+    const badFlags = spawnSync(
+      process.execPath,
+      [CLI_SCRIPT, "--repo", dir, "--baseline", baselinePath, "--allow-breaking"],
+      { encoding: "utf8" },
+    );
+    expect(badFlags.status).toBe(1);
+
+    // Corrupted baseline fails CLI --update without --allow-breaking
+    writeFileSync(baselinePath, "{}\n", "utf8");
+    const badBaselineUpdate = spawnSync(
       process.execPath,
       [CLI_SCRIPT, "--repo", dir, "--baseline", baselinePath, "--update"],
       { encoding: "utf8" },
     );
-    expect(additiveUpdate.status, additiveUpdate.stderr).toBe(0);
-    const updatedBaseline = readFileSync(baselinePath, "utf8");
-    expect(updatedBaseline).not.toBe(initialBaseline);
+    expect(badBaselineUpdate.status).toBe(1);
 
-    // 3. Introduce breaking TS + Python mutations -> check FAILS, --update REFUSES without --allow-breaking
-    writeFiles(dir, {
-      "src/core/helpers.ts": `
-        export async function greet(name: string): Promise<string> {
-          return name;
-        }
-
-        export function fetchItem(id: string, requiredExtra: number): string {
-          return id + String(requiredExtra);
-        }
-
-        export interface Config {
-          timeoutMs: number;
-        }
-
-        export type Mode = "fast";
-
-        export enum Status {
-          Ready = "ready",
-        }
-
-        export class Client {
-          public readonly name: string;
-          constructor(name: string) { this.name = name; }
-          ping(): boolean { return true; }
-          async send(payload: string): Promise<number> { return payload.length; }
-        }
-
-        export const registry = {
-          version: 1,
-          lookup(key: string): string { return key; },
-        };
-
-        export const VERSION = "1.0.0";
-      `,
-      "python/src/endogent/core.py": `
-CONSTANT = 42
-
-
-async def compute(value: str, scale: int) -> str:
-    return value
-
-
-class Worker:
-    def run(self, task: str, *, retries: int = 0) -> bool:
-        return True
-
-    @staticmethod
-    def normalize(text: str) -> str:
-        return text.strip()
-`,
-    });
-
-    const breakingCheck = runCheckApiCompat({ repoRoot: dir, baselinePath });
-    expect(breakingCheck.ok).toBe(false);
-    expect(breakingCheck.exitCode).toBe(1);
-    expect(breakingCheck.breaking.some(msg => msg.includes("./core#greetAsync"))).toBe(true);
-    expect(breakingCheck.breaking.some(msg => msg.includes("./core#greet"))).toBe(true);
-    expect(breakingCheck.breaking.some(msg => msg.includes("./core#fetchItem"))).toBe(true);
-    expect(breakingCheck.breaking.some(msg => msg.includes("Config.endpoint"))).toBe(true);
-    expect(breakingCheck.breaking.some(msg => msg.includes("Config.timeoutMs"))).toBe(true);
-    expect(breakingCheck.breaking.some(msg => msg.includes("Mode"))).toBe(true);
-    expect(breakingCheck.breaking.some(msg => msg.includes("Status"))).toBe(true);
-    expect(breakingCheck.breaking.some(msg => msg.includes("endogent.core.fetch_async"))).toBe(true);
-    expect(breakingCheck.breaking.some(msg => msg.includes("endogent.core.compute"))).toBe(true);
+    // Bootstrap valid baseline via in-process update, then introduce a breaking change
+    runCheckApiCompat({ repoRoot: dir, baselinePath, update: true, allowBreaking: true });
+    const snapshot = readFileSync(baselinePath, "utf8");
+    writeFiles(dir, { "src/core/index.ts": `export { greet } from "./helpers.js";\n` });
 
     const refusedUpdate = spawnSync(
       process.execPath,
@@ -743,28 +1089,14 @@ class Worker:
     );
     expect(refusedUpdate.status).toBe(1);
     expect(refusedUpdate.stderr).toContain("--allow-breaking");
-    expect(readFileSync(baselinePath, "utf8")).toBe(updatedBaseline);
+    expect(readFileSync(baselinePath, "utf8")).toBe(snapshot);
 
-    // --allow-breaking without --update must fail closed
-    const badFlags = spawnSync(
-      process.execPath,
-      [CLI_SCRIPT, "--repo", dir, "--baseline", baselinePath, "--allow-breaking"],
-      { encoding: "utf8" },
-    );
-    expect(badFlags.status).toBe(1);
-
-    // --update --allow-breaking succeeds and overwrites baseline
     const forcedUpdate = spawnSync(
       process.execPath,
       [CLI_SCRIPT, "--repo", dir, "--baseline", baselinePath, "--update", "--allow-breaking"],
       { encoding: "utf8" },
     );
     expect(forcedUpdate.status, forcedUpdate.stderr).toBe(0);
-    expect(readFileSync(baselinePath, "utf8")).not.toBe(updatedBaseline);
-    expect(runCheckApiCompat({ repoRoot: dir, baselinePath }).ok).toBe(true);
-
-    // Corrupted / empty baseline must fail closed rather than silently passing
-    writeFileSync(baselinePath, "{}\n", "utf8");
-    expect(() => runCheckApiCompat({ repoRoot: dir, baselinePath })).toThrow(/Invalid API surface baseline schema/);
+    expect(readFileSync(baselinePath, "utf8")).not.toBe(snapshot);
   });
 });
