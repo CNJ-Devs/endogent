@@ -636,6 +636,15 @@ describe("committed repository api-surface.json baseline", () => {
       ok: false,
       breaking: [expect.stringContaining("widened incompatibly for readers") && expect.stringContaining("Implementation.name")],
     });
+
+    // Round 5 P1-2: Narrowing inherited readonly index signature on ClientCapabilities (unknown -> object | undefined) FAILS
+    const narrowedIdx = cloneSurface(baseline);
+    narrowedIdx.typescript.subpaths["./contracts"]!.exports.ClientCapabilities!.indexSignatures![0]!.valueType =
+      "object | undefined";
+    expect(compareApiSurfaces(baseline, narrowedIdx)).toMatchObject({
+      ok: false,
+      breaking: [expect.stringContaining("index signature value type changed incompatibly") && expect.stringContaining("ClientCapabilities[string]")],
+    });
   });
 });
 
@@ -978,19 +987,50 @@ if os.environ.get("X") and (embed_bridge := None):
     });
     expect(() => extractPythonApiSurface(pyDir)).toThrow(/unresolved dynamic control flow/);
 
-    // P1-D: Real TS fixture widening readable mutable & readonly properties (`string -> string | undefined`) MUST FAIL
+    // Round 5 P1-1: Conditional walrus in assert message or chained comparison comparators[1:] MUST NOT conceal breaking rebind
+    writeFiles(pyDir, {
+      "python/src/endogent/core.py": `
+def _fallback(script: str) -> str:
+    return script
+
+def embed_bridge(script: str) -> str:
+    return script
+
+embed_bridge = None
+assert True, (embed_bridge := _fallback)
+`,
+    });
+    expect(() => extractPythonApiSurface(pyDir)).toThrow(/unresolved dynamic control flow/);
+
+    writeFiles(pyDir, {
+      "python/src/endogent/core.py": `
+def _fallback(script: str) -> str:
+    return script
+
+def embed_bridge(script: str) -> str:
+    return script
+
+embed_bridge = None
+_check = 1 > 2 > (embed_bridge := _fallback)
+`,
+    });
+    expect(() => extractPythonApiSurface(pyDir)).toThrow(/unresolved dynamic control flow/);
+
+    // P1-D & Round 5 P1-2: Real TS fixture widening readable properties AND narrowing readonly interface index signature MUST FAIL
     const propDir = createFixtureRepo();
     const propBase = extractApiSurface(propDir);
     const helpersSrc = readFileSync(join(propDir, "src/core/helpers.ts"), "utf8");
     writeFiles(propDir, {
       "src/core/helpers.ts": helpersSrc
         .replace("endpoint: string;", "endpoint: string | undefined;")
-        .replace("readonly build: string;", "readonly build: string | undefined;"),
+        .replace("readonly build: string;", "readonly build: string | undefined;")
+        .replace("export interface Config extends MetaRecord {", "export interface Config {\n        readonly [key: string]: object | undefined;"),
     });
     const propDiff = compareApiSurfaces(propBase, extractApiSurface(propDir));
     expect(propDiff.ok).toBe(false);
     expect(propDiff.breaking.some(m => m.includes("Config.endpoint") && m.includes("widened incompatibly for readers"))).toBe(true);
     expect(propDiff.breaking.some(m => m.includes("Config.build") && m.includes("widened incompatibly for readers"))).toBe(true);
+    expect(propDiff.breaking.some(m => m.includes("Config[string]") && m.includes("index signature value type changed incompatibly"))).toBe(true);
   });
 
   it("P1-9: catches conditional Python deletion/rebinding (if True and dynamic control flow) while allowing private guards and TYPE_CHECKING", () => {

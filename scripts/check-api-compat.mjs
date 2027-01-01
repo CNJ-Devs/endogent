@@ -15,7 +15,7 @@ const PY_PARAM_KINDS = new Set(["posonly", "pos_or_kw", "kwonly"]);
 
 const NODE_IMPORT_CONDITIONS = new Set(["node", "import", "node-addons", "module-sync", "default"]);
 const NODE_REQUIRE_CONDITIONS = new Set(["node", "require", "node-addons", "module-sync", "default"]);
-const NODE_TYPES_CONDITIONS = new Set(["types", "node", "import", "node-addons", "module-sync", "default"]);
+const NODE_TYPES_CONDITIONS = new Set(["types", "node", "import", "default"]);
 const TS_CHECK_FLAG_READONLY = 8; // ts.CheckFlags.Readonly
 
 const BUILTIN_OBJECT_NAMES = new Set([
@@ -441,6 +441,11 @@ def collect_expr_walrus(expr, conditional=False):
             for idx, val in enumerate(node.values):
                 walk(val, is_cond or idx > 0)
             return
+        if isinstance(node, ast.Compare):
+            walk(node.left, is_cond)
+            for idx, comp in enumerate(node.comparators):
+                walk(comp, is_cond or idx > 0)
+            return
         if isinstance(node, ast.IfExp):
             walk(node.test, is_cond)
             walk(node.body, True)
@@ -655,10 +660,10 @@ def parse_module(path, mod_name):
     classvar_names = {"ClassVar"}
     local_td_classes = {}
 
-    def apply_walrus_from_expr(expr):
+    def apply_walrus_from_expr(expr, conditional=False):
         if expr is None:
             return
-        uncond, cond_names = collect_expr_walrus(expr, conditional=False)
+        uncond, cond_names = collect_expr_walrus(expr, conditional=conditional)
         for name, val_expr in uncond:
             if name == "__all__":
                 raise ValueError(f"{path}: unsupported walrus assignment to __all__")
@@ -744,6 +749,17 @@ def parse_module(path, mod_name):
                     apply_walrus_from_expr(default)
                 for kw_default in node.args.kw_defaults:
                     apply_walrus_from_expr(kw_default)
+                for arg in (
+                    list(node.args.posonlyargs)
+                    + list(node.args.args)
+                    + list(node.args.kwonlyargs)
+                    + ([node.args.vararg] if node.args.vararg else [])
+                    + ([node.args.kwarg] if node.args.kwarg else [])
+                ):
+                    if arg.annotation is not None:
+                        apply_walrus_from_expr(arg.annotation, conditional=True)
+                if node.returns is not None:
+                    apply_walrus_from_expr(node.returns, conditional=True)
                 bindings[node.name] = ("def", {
                     "kind": "async_function" if isinstance(node, ast.AsyncFunctionDef) else "function",
                     "signature": extract_signature(node, strip_receiver=False),
@@ -812,6 +828,7 @@ def parse_module(path, mod_name):
                             continue
                     bindings[name] = ("var", {"kind": "variable"})
             elif isinstance(node, ast.AnnAssign):
+                apply_walrus_from_expr(node.annotation, conditional=True)
                 apply_walrus_from_expr(node.value)
                 if isinstance(node.target, ast.Name):
                     name = node.target.id
@@ -866,8 +883,8 @@ def parse_module(path, mod_name):
                         else:
                             raise ValueError(f"{path}: unsupported mutation __all__.{fn.attr}()")
             elif isinstance(node, ast.Assert):
-                apply_walrus_from_expr(node.test)
-                apply_walrus_from_expr(node.msg)
+                apply_walrus_from_expr(node.test, conditional=True)
+                apply_walrus_from_expr(node.msg, conditional=True)
             elif isinstance(node, ast.Raise):
                 apply_walrus_from_expr(node.exc)
                 apply_walrus_from_expr(node.cause)
@@ -3690,7 +3707,7 @@ function compareTsSymbol(ref, baseSym, curSym, breaking, additive) {
     case "interface":
       compareTsTypeParams(ref, baseSym.typeParams, curSym.typeParams, breaking, additive);
       compareTsIndexSignatures(ref, baseSym.indexSignatures, curSym.indexSignatures, breaking, additive, {
-        rejectNewRequired: false,
+        rejectNewRequired: true,
       });
       compareTsProperties(ref, baseSym.properties, curSym.properties, breaking, additive, { rejectNewRequired: true });
       if (baseSym.signatures || curSym.signatures) {
