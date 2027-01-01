@@ -6,6 +6,7 @@
   "gates": [
     { "id": "L0:types", "command": "npm run typecheck", "budgetMs": 3500 },
     { "id": "L0:contracts", "command": "node scripts/check-contracts.mjs", "budgetMs": 1500 },
+    { "id": "L0:api-compat", "command": "npm run check:api-compat", "budgetMs": 5000 },
     { "id": "L1:behavior", "command": "npm test", "budgetMs": 15000 },
     { "id": "L1:exports", "command": "npm run test:pack", "budgetMs": 45000 }
   ]

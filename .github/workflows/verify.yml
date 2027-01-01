@@ -21,5 +21,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: node scripts/check-contracts.mjs
+      - run: npm run check:api-compat
       - run: npm test
       - run: npm run test:pack

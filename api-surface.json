@@ -1,0 +1,3725 @@
+{
+  "python": {
+    "modules": {
+      "endogent": {
+        "exports": {}
+      },
+      "endogent.bridge": {
+        "exports": {
+          "embed_browser_bridge": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "script"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "load_browser_bridge": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 0,
+              "minPosArgs": 0,
+              "requiredKwOnlyArgs": []
+            }
+          }
+        }
+      },
+      "endogent.contracts": {
+        "exports": {
+          "APP_EXTENSION": {
+            "kind": "variable"
+          },
+          "APP_MIME_TYPE": {
+            "kind": "variable"
+          },
+          "CLIENT_CAPABILITIES": {
+            "kind": "variable"
+          },
+          "CLIENT_INFO": {
+            "kind": "variable"
+          },
+          "LEGACY_VERSION": {
+            "kind": "variable"
+          },
+          "MAX_RESOURCE_BYTES": {
+            "kind": "variable"
+          },
+          "MAX_TOOL_RESULT_BYTES": {
+            "kind": "variable"
+          },
+          "PROTOCOL_VERSION": {
+            "kind": "variable"
+          },
+          "ROUTING_PRECEDENCE": {
+            "kind": "variable"
+          },
+          "SERVER_INFO": {
+            "kind": "variable"
+          },
+          "STATELESS_VERSION": {
+            "kind": "variable"
+          },
+          "TASKS_EXTENSION": {
+            "kind": "variable"
+          },
+          "array_index": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "key"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "is_bare_origin": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "value",
+                "wildcard"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "is_resource_uri": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "value"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "is_version": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "value"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "json_stringify": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "canonical",
+                "pretty",
+                "value"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "load_fixture": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "name"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "load_schema": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "name"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "valid_authority": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "parsed"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "valid_web_host": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "host"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          }
+        }
+      },
+      "endogent.hosts": {
+        "exports": {
+          "HOST_PROFILES": {
+            "kind": "variable"
+          },
+          "antigravity_profile": {
+            "kind": "variable"
+          },
+          "build_openai_navigate_notification": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "url"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "claude_profile": {
+            "kind": "variable"
+          },
+          "codex_profile": {
+            "kind": "variable"
+          },
+          "cursor_profile": {
+            "kind": "variable"
+          },
+          "define_antigravity_surface_meta": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "options"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "define_claude_surface_meta": {
+            "kind": "variable"
+          },
+          "define_codex_surface_meta": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "options"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "define_cursor_surface_meta": {
+            "kind": "variable"
+          },
+          "define_opencode_surface_meta": {
+            "kind": "variable"
+          },
+          "define_vscode_surface_meta": {
+            "kind": "variable"
+          },
+          "detect_host": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "hints"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 0,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "is_claude_desktop_agent": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "name"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "is_cursor_client": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "name"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "is_openai_navigate_notification": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "value"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "is_opencode_client": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "name"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "is_vscode_client": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "name"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "normalize_host_id": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "name"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "opencode_profile": {
+            "kind": "variable"
+          },
+          "resolve_host_profile": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "hints",
+                "version_profiles"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 2,
+              "minPosArgs": 0,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "supports_claude_channel": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "capabilities"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 0,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "vscode_profile": {
+            "kind": "variable"
+          }
+        }
+      },
+      "endogent.plugins": {
+        "exports": {
+          "TARGETS": {
+            "kind": "variable"
+          },
+          "compile_all_plugin_bundles": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "manifest",
+                "options",
+                "selected"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 3,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "compile_plugin_bundle": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "manifest",
+                "options",
+                "target"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 3,
+              "minPosArgs": 2,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "diagnose_plugin_bundle": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "options"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "format_standalone_mcp_config": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "server",
+                "server_name",
+                "target"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 3,
+              "minPosArgs": 3,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "verify_plugin_link": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "expectation"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          }
+        }
+      },
+      "endogent.server": {
+        "exports": {
+          "AppSurface": {
+            "kind": "class",
+            "methods": {
+              "capabilities": {
+                "acceptedArgs": [],
+                "hasKwargs": false,
+                "isAsync": false,
+                "maxPosArgs": 0,
+                "minPosArgs": 0,
+                "requiredKwOnlyArgs": []
+              },
+              "read": {
+                "acceptedArgs": [
+                  "options"
+                ],
+                "hasKwargs": false,
+                "isAsync": false,
+                "maxPosArgs": 1,
+                "minPosArgs": 0,
+                "requiredKwOnlyArgs": []
+              },
+              "resource": {
+                "acceptedArgs": [],
+                "hasKwargs": false,
+                "isAsync": false,
+                "maxPosArgs": 0,
+                "minPosArgs": 0,
+                "requiredKwOnlyArgs": []
+              },
+              "tool_meta": {
+                "acceptedArgs": [],
+                "hasKwargs": false,
+                "isAsync": false,
+                "maxPosArgs": 0,
+                "minPosArgs": 0,
+                "requiredKwOnlyArgs": []
+              }
+            }
+          },
+          "ConfirmationUnavailableError": {
+            "kind": "class",
+            "methods": {}
+          },
+          "UnsupportedProtocolVersionError": {
+            "kind": "class",
+            "methods": {}
+          },
+          "assert_call_tool_result_budget": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "result"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "canonicalize_json": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "value"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "compile_csp": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "profile",
+                "requested"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 2,
+              "minPosArgs": 2,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "confirm_action": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "context",
+                "options"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 2,
+              "minPosArgs": 2,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "create_memory_approval_store": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "options"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 0,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "create_protocol_resolver": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 0,
+              "minPosArgs": 0,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "define_app_only_tool_meta": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 0,
+              "minPosArgs": 0,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "define_app_surface": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "options"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "handshake_result": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "context",
+                "server"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 2,
+              "minPosArgs": 2,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "isolate_stdio": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "options"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 0,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "resolve_route": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "explicit",
+                "routes",
+                "signals"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 3,
+              "minPosArgs": 2,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "supports_apps": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "capabilities"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          }
+        }
+      },
+      "endogent.surface": {
+        "exports": {
+          "assert_build": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "build",
+                "html"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 2,
+              "minPosArgs": 2,
+              "requiredKwOnlyArgs": []
+            }
+          },
+          "snapshot_app_html": {
+            "kind": "function",
+            "signature": {
+              "acceptedArgs": [
+                "source"
+              ],
+              "hasKwargs": false,
+              "isAsync": false,
+              "maxPosArgs": 1,
+              "minPosArgs": 1,
+              "requiredKwOnlyArgs": []
+            }
+          }
+        }
+      }
+    }
+  },
+  "schemaVersion": 1,
+  "typescript": {
+    "subpaths": {
+      "./client": {
+        "exports": {
+          "AutoResizeOptions": {
+            "kind": "interface",
+            "properties": {
+              "delayMs": {
+                "optional": true
+              },
+              "epsilon": {
+                "optional": true
+              },
+              "subscribe": {
+                "optional": false
+              }
+            }
+          },
+          "CallToolOptions": {
+            "kind": "interface",
+            "properties": {
+              "expectedVersion": {
+                "optional": true
+              }
+            }
+          },
+          "Content": {
+            "kind": "type"
+          },
+          "DeepLinkError": {
+            "constructors": [
+              {
+                "maxArgs": 0,
+                "minArgs": 0
+              }
+            ],
+            "kind": "class",
+            "methods": {},
+            "properties": {
+              "cause": {
+                "optional": true
+              },
+              "message": {
+                "optional": false
+              },
+              "name": {
+                "optional": false
+              },
+              "stack": {
+                "optional": true
+              }
+            }
+          },
+          "DeepLinkState": {
+            "kind": "interface",
+            "properties": {
+              "params": {
+                "optional": true
+              },
+              "target": {
+                "optional": true
+              },
+              "view": {
+                "optional": false
+              }
+            }
+          },
+          "DisplayMode": {
+            "kind": "type",
+            "members": [
+              "fullscreen",
+              "inline",
+              "pip"
+            ]
+          },
+          "EndogentClient": {
+            "kind": "type",
+            "properties": {
+              "callTool": {
+                "optional": false
+              },
+              "close": {
+                "optional": false
+              },
+              "getHostCapabilities": {
+                "optional": false
+              },
+              "getHostContext": {
+                "optional": false
+              },
+              "initialize": {
+                "optional": false
+              },
+              "notifySizeChanged": {
+                "optional": false
+              },
+              "onHostContext": {
+                "optional": false
+              },
+              "onHostRequest": {
+                "optional": false
+              },
+              "onToolCancelled": {
+                "optional": false
+              },
+              "onToolInput": {
+                "optional": false
+              },
+              "onToolResult": {
+                "optional": false
+              },
+              "openLink": {
+                "optional": false
+              },
+              "requestDisplayMode": {
+                "optional": false
+              },
+              "sendMessage": {
+                "optional": false
+              },
+              "updateModelContext": {
+                "optional": false
+              }
+            }
+          },
+          "EndogentClientOptions": {
+            "kind": "type",
+            "properties": {
+              "transport": {
+                "optional": false
+              }
+            }
+          },
+          "HostRequestHandler": {
+            "kind": "type",
+            "signatures": [
+              {
+                "isAsync": true,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "Readonly<Record<string, unknown>> | Promise<Readonly<Record<string, unknown>>>"
+              }
+            ]
+          },
+          "LoopbackClientOptions": {
+            "kind": "interface",
+            "properties": {
+              "baseUrl": {
+                "optional": false
+              },
+              "fetch": {
+                "optional": true
+              },
+              "transport": {
+                "optional": false
+              },
+              "workspaceId": {
+                "optional": false
+              }
+            }
+          },
+          "LoopbackError": {
+            "constructors": [
+              {
+                "maxArgs": 1,
+                "minArgs": 1
+              }
+            ],
+            "kind": "class",
+            "methods": {},
+            "properties": {
+              "cause": {
+                "optional": true
+              },
+              "message": {
+                "optional": false
+              },
+              "name": {
+                "optional": false
+              },
+              "stack": {
+                "optional": true
+              },
+              "status": {
+                "optional": false
+              }
+            }
+          },
+          "MessageDelivery": {
+            "kind": "type",
+            "properties": {
+              "status": {
+                "optional": false
+              }
+            }
+          },
+          "PostMessageOptions": {
+            "kind": "interface",
+            "properties": {
+              "appCapabilities": {
+                "optional": true
+              },
+              "appInfo": {
+                "optional": false
+              },
+              "host": {
+                "optional": false
+              },
+              "targetOrigin": {
+                "optional": true
+              },
+              "timeoutMs": {
+                "optional": true
+              },
+              "transport": {
+                "optional": false
+              },
+              "view": {
+                "optional": false
+              }
+            }
+          },
+          "RpcError": {
+            "constructors": [
+              {
+                "maxArgs": 3,
+                "minArgs": 2
+              }
+            ],
+            "kind": "class",
+            "methods": {},
+            "properties": {
+              "cause": {
+                "optional": true
+              },
+              "code": {
+                "optional": false
+              },
+              "data": {
+                "optional": true
+              },
+              "message": {
+                "optional": false
+              },
+              "name": {
+                "optional": false
+              },
+              "stack": {
+                "optional": true
+              }
+            }
+          },
+          "VersionConflictError": {
+            "constructors": [
+              {
+                "maxArgs": 2,
+                "minArgs": 2
+              }
+            ],
+            "kind": "class",
+            "methods": {
+              "toRpcError": {
+                "optional": false,
+                "signatures": [
+                  {
+                    "isAsync": false,
+                    "maxArgs": 0,
+                    "minArgs": 0,
+                    "returnType": "{ code: number; message: string; data: { expectedVersion: string; status: number; code: string; currentVersion: string; refreshRequired: boolean; }; }"
+                  }
+                ]
+              }
+            },
+            "properties": {
+              "cause": {
+                "optional": true
+              },
+              "code": {
+                "optional": false
+              },
+              "currentVersion": {
+                "optional": false
+              },
+              "data": {
+                "optional": false
+              },
+              "expectedVersion": {
+                "optional": false
+              },
+              "message": {
+                "optional": false
+              },
+              "name": {
+                "optional": false
+              },
+              "refreshRequired": {
+                "optional": false
+              },
+              "stack": {
+                "optional": true
+              },
+              "status": {
+                "optional": false
+              }
+            }
+          },
+          "ViewSize": {
+            "kind": "type",
+            "properties": {
+              "height": {
+                "optional": true
+              },
+              "width": {
+                "optional": true
+              }
+            }
+          },
+          "applyHostCssVariables": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 3,
+                "minArgs": 2,
+                "returnType": "void"
+              }
+            ]
+          },
+          "buildDeepLinkUrl": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 3,
+                "minArgs": 2,
+                "returnType": "string"
+              }
+            ]
+          },
+          "createEndogentClient": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "{ initialize(): Promise<Readonly<Record<string, unknown>>>; getHostCapabilities(): Readonly<Record<string, unknown>> | undefined; getHostContext(): Readonly<...> | undefined; ... 11 more ...; close(): void; }"
+              }
+            ]
+          },
+          "decodeDeepLinkState": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "DeepLinkState"
+              }
+            ]
+          },
+          "encodeDeepLinkState": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "string"
+              }
+            ]
+          },
+          "observeAutoResize": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 3,
+                "minArgs": 3,
+                "returnType": "() => void"
+              }
+            ]
+          },
+          "onSurfaceVisible": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 2,
+                "returnType": "() => void"
+              }
+            ]
+          },
+          "parseDeepLinkUrl": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "DeepLinkState"
+              }
+            ]
+          }
+        }
+      },
+      "./contracts": {
+        "exports": {
+          "APP_EXTENSION": {
+            "kind": "variable"
+          },
+          "APP_MIME_TYPE": {
+            "kind": "variable"
+          },
+          "AppCsp": {
+            "kind": "type",
+            "properties": {
+              "baseUriDomains": {
+                "optional": true
+              },
+              "connectDomains": {
+                "optional": true
+              },
+              "frameDomains": {
+                "optional": true
+              },
+              "resourceDomains": {
+                "optional": true
+              }
+            }
+          },
+          "AppHtmlSnapshot": {
+            "kind": "interface",
+            "properties": {
+              "build": {
+                "optional": false
+              },
+              "bytes": {
+                "optional": false
+              },
+              "html": {
+                "optional": false
+              },
+              "uiSha256": {
+                "optional": false
+              }
+            }
+          },
+          "AppSurface": {
+            "kind": "interface",
+            "properties": {
+              "build": {
+                "optional": false
+              },
+              "capabilities": {
+                "optional": false
+              },
+              "read": {
+                "optional": false
+              },
+              "resource": {
+                "optional": false
+              },
+              "toolMeta": {
+                "optional": false
+              },
+              "uiSha256": {
+                "optional": false
+              }
+            }
+          },
+          "CLIENT_CAPABILITIES": {
+            "kind": "variable"
+          },
+          "CLIENT_INFO": {
+            "kind": "variable"
+          },
+          "CallToolOptions": {
+            "kind": "interface",
+            "properties": {
+              "expectedVersion": {
+                "optional": true
+              }
+            }
+          },
+          "ClientCapabilities": {
+            "kind": "interface",
+            "properties": {
+              "elicitation": {
+                "optional": true
+              },
+              "experimental": {
+                "optional": true
+              },
+              "extensions": {
+                "optional": true
+              }
+            }
+          },
+          "ConfirmRequest": {
+            "kind": "interface",
+            "properties": {
+              "method": {
+                "optional": false
+              },
+              "params": {
+                "optional": false
+              }
+            }
+          },
+          "CspCase": {
+            "kind": "interface",
+            "properties": {
+              "expected": {
+                "optional": false
+              },
+              "profile": {
+                "optional": false
+              },
+              "requested": {
+                "optional": false
+              }
+            }
+          },
+          "CspDirective": {
+            "kind": "type",
+            "members": [
+              "baseUriDomains",
+              "connectDomains",
+              "frameDomains",
+              "resourceDomains"
+            ]
+          },
+          "CspProfile": {
+            "kind": "type",
+            "members": [
+              "antigravity",
+              "codex",
+              "universal"
+            ]
+          },
+          "DeepLinkError": {
+            "constructors": [
+              {
+                "maxArgs": 0,
+                "minArgs": 0
+              }
+            ],
+            "kind": "class",
+            "methods": {},
+            "properties": {
+              "cause": {
+                "optional": true
+              },
+              "message": {
+                "optional": false
+              },
+              "name": {
+                "optional": false
+              },
+              "stack": {
+                "optional": true
+              }
+            }
+          },
+          "DeepLinkState": {
+            "kind": "interface",
+            "properties": {
+              "params": {
+                "optional": true
+              },
+              "target": {
+                "optional": true
+              },
+              "view": {
+                "optional": false
+              }
+            }
+          },
+          "DiscoverResult": {
+            "kind": "interface",
+            "properties": {
+              "_meta": {
+                "optional": false
+              },
+              "cacheScope": {
+                "optional": false
+              },
+              "capabilities": {
+                "optional": false
+              },
+              "resultType": {
+                "optional": false
+              },
+              "supportedVersions": {
+                "optional": false
+              },
+              "ttlMs": {
+                "optional": false
+              }
+            }
+          },
+          "HostIdentity": {
+            "kind": "interface",
+            "properties": {
+              "entrypoint": {
+                "optional": false
+              },
+              "host": {
+                "optional": false
+              },
+              "version": {
+                "optional": false
+              }
+            }
+          },
+          "HostProfile": {
+            "kind": "interface",
+            "properties": {
+              "entrypoint": {
+                "optional": false
+              },
+              "features": {
+                "optional": false
+              },
+              "host": {
+                "optional": false
+              },
+              "version": {
+                "optional": false
+              }
+            }
+          },
+          "Implementation": {
+            "kind": "interface",
+            "properties": {
+              "name": {
+                "optional": false
+              },
+              "version": {
+                "optional": false
+              }
+            }
+          },
+          "InitializeRequest": {
+            "kind": "interface",
+            "properties": {
+              "method": {
+                "optional": false
+              },
+              "params": {
+                "optional": false
+              }
+            }
+          },
+          "InitializeResult": {
+            "kind": "interface",
+            "properties": {
+              "capabilities": {
+                "optional": false
+              },
+              "protocolVersion": {
+                "optional": false
+              },
+              "serverInfo": {
+                "optional": false
+              }
+            }
+          },
+          "InputRequiredResult": {
+            "kind": "interface",
+            "properties": {
+              "inputRequests": {
+                "optional": false
+              },
+              "requestState": {
+                "optional": false
+              },
+              "resultType": {
+                "optional": false
+              }
+            }
+          },
+          "LEGACY_VERSION": {
+            "kind": "variable"
+          },
+          "MAX_RESOURCE_BYTES": {
+            "kind": "variable"
+          },
+          "MAX_TOOL_RESULT_BYTES": {
+            "kind": "variable"
+          },
+          "Metadata": {
+            "kind": "type"
+          },
+          "PROTOCOL_VERSION": {
+            "kind": "variable"
+          },
+          "ProtocolVersion": {
+            "kind": "type",
+            "members": [
+              "2025-11-25",
+              "2026-07-28"
+            ]
+          },
+          "ROUTING_PRECEDENCE": {
+            "kind": "variable"
+          },
+          "RequestMeta": {
+            "kind": "interface",
+            "properties": {
+              "io.modelcontextprotocol/clientCapabilities": {
+                "optional": false
+              },
+              "io.modelcontextprotocol/clientInfo": {
+                "optional": true
+              },
+              "io.modelcontextprotocol/protocolVersion": {
+                "optional": false
+              }
+            }
+          },
+          "ResourceUri": {
+            "kind": "type"
+          },
+          "SERVER_INFO": {
+            "kind": "variable"
+          },
+          "STATELESS_VERSION": {
+            "kind": "variable"
+          },
+          "ServerCapabilities": {
+            "kind": "interface",
+            "properties": {
+              "experimental": {
+                "optional": true
+              },
+              "extensions": {
+                "optional": true
+              },
+              "resources": {
+                "optional": true
+              },
+              "tools": {
+                "optional": true
+              }
+            }
+          },
+          "StatelessRequest": {
+            "kind": "interface",
+            "properties": {
+              "method": {
+                "optional": false
+              },
+              "params": {
+                "optional": false
+              }
+            }
+          },
+          "TASKS_EXTENSION": {
+            "kind": "variable"
+          },
+          "VersionConflictError": {
+            "constructors": [
+              {
+                "maxArgs": 2,
+                "minArgs": 2
+              }
+            ],
+            "kind": "class",
+            "methods": {
+              "toRpcError": {
+                "optional": false,
+                "signatures": [
+                  {
+                    "isAsync": false,
+                    "maxArgs": 0,
+                    "minArgs": 0,
+                    "returnType": "{ code: number; message: string; data: { expectedVersion: string; status: number; code: string; currentVersion: string; refreshRequired: boolean; }; }"
+                  }
+                ]
+              }
+            },
+            "properties": {
+              "cause": {
+                "optional": true
+              },
+              "code": {
+                "optional": false
+              },
+              "currentVersion": {
+                "optional": false
+              },
+              "data": {
+                "optional": false
+              },
+              "expectedVersion": {
+                "optional": false
+              },
+              "message": {
+                "optional": false
+              },
+              "name": {
+                "optional": false
+              },
+              "refreshRequired": {
+                "optional": false
+              },
+              "stack": {
+                "optional": true
+              },
+              "status": {
+                "optional": false
+              }
+            }
+          },
+          "buildDeepLinkUrl": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 3,
+                "minArgs": 2,
+                "returnType": "string"
+              }
+            ]
+          },
+          "decodeDeepLinkState": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "DeepLinkState"
+              }
+            ]
+          },
+          "encodeDeepLinkState": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "string"
+              }
+            ]
+          },
+          "parseDeepLinkUrl": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "DeepLinkState"
+              }
+            ]
+          }
+        }
+      },
+      "./hosts": {
+        "exports": {
+          "AntigravityEntrypoint": {
+            "kind": "type",
+            "members": [
+              "aux_pane",
+              "cli",
+              "global"
+            ]
+          },
+          "AntigravitySurfaceEntrypoint": {
+            "kind": "type",
+            "properties": {
+              "title": {
+                "optional": true
+              },
+              "type": {
+                "optional": false
+              }
+            }
+          },
+          "AntigravitySurfaceOptions": {
+            "kind": "interface",
+            "properties": {
+              "csp": {
+                "optional": true
+              },
+              "description": {
+                "optional": true
+              },
+              "entrypoints": {
+                "optional": true
+              },
+              "group": {
+                "optional": true
+              },
+              "hideFloatingComposer": {
+                "optional": true
+              },
+              "label": {
+                "optional": true
+              },
+              "prefersBorder": {
+                "optional": true
+              },
+              "resourceUri": {
+                "optional": false
+              },
+              "scrollable": {
+                "optional": true
+              }
+            }
+          },
+          "ClaudeEntrypoint": {
+            "kind": "type",
+            "members": [
+              "cli",
+              "desktop"
+            ]
+          },
+          "CodexEntrypoint": {
+            "kind": "type",
+            "members": [
+              "cli",
+              "deepLink",
+              "file",
+              "global",
+              "thread"
+            ]
+          },
+          "CodexSurfaceEntrypoint": {
+            "kind": "type",
+            "properties": {
+              "type": {
+                "optional": false
+              }
+            }
+          },
+          "CodexSurfaceOptions": {
+            "kind": "type",
+            "properties": {
+              "allowBlob": {
+                "optional": true
+              },
+              "csp": {
+                "optional": true
+              },
+              "entrypoints": {
+                "optional": true
+              },
+              "legacyWidgetMeta": {
+                "optional": true
+              },
+              "prefersBorder": {
+                "optional": true
+              },
+              "resourceUri": {
+                "optional": false
+              },
+              "scrollable": {
+                "optional": true
+              },
+              "widgetAccessible": {
+                "optional": true
+              }
+            }
+          },
+          "CursorEntrypoint": {
+            "kind": "type",
+            "members": [
+              "cli",
+              "ide"
+            ]
+          },
+          "HOST_PROFILES": {
+            "kind": "variable"
+          },
+          "HostDetection": {
+            "kind": "interface",
+            "properties": {
+              "host": {
+                "optional": false
+              },
+              "source": {
+                "optional": false
+              }
+            }
+          },
+          "HostHints": {
+            "kind": "interface",
+            "properties": {
+              "capabilities": {
+                "optional": true
+              },
+              "clientInfo": {
+                "optional": true
+              },
+              "entrypoint": {
+                "optional": true
+              },
+              "env": {
+                "optional": true
+              },
+              "explicitHost": {
+                "optional": true
+              }
+            }
+          },
+          "HostId": {
+            "kind": "type",
+            "members": [
+              "antigravity",
+              "claude",
+              "codex",
+              "cursor",
+              "opencode",
+              "universal",
+              "vscode"
+            ]
+          },
+          "OpenAiNavigateNotification": {
+            "kind": "interface",
+            "properties": {
+              "jsonrpc": {
+                "optional": false
+              },
+              "method": {
+                "optional": false
+              },
+              "params": {
+                "optional": false
+              }
+            }
+          },
+          "OpenAiWindow": {
+            "kind": "interface",
+            "properties": {
+              "openai": {
+                "optional": true
+              }
+            }
+          },
+          "OpenCodeEntrypoint": {
+            "kind": "type",
+            "members": [
+              "cli",
+              "ide"
+            ]
+          },
+          "SurfaceMetaOptions": {
+            "kind": "interface",
+            "properties": {
+              "csp": {
+                "optional": true
+              },
+              "prefersBorder": {
+                "optional": true
+              },
+              "resourceUri": {
+                "optional": false
+              },
+              "scrollable": {
+                "optional": true
+              }
+            }
+          },
+          "VSCodeEntrypoint": {
+            "kind": "type",
+            "members": [
+              "cli",
+              "ide"
+            ]
+          },
+          "WebMcpBridgeOptions": {
+            "kind": "interface",
+            "properties": {
+              "description": {
+                "optional": true
+              },
+              "document": {
+                "optional": true
+              },
+              "name": {
+                "optional": true
+              },
+              "readState": {
+                "optional": false
+              },
+              "updateModelContext": {
+                "optional": false
+              }
+            }
+          },
+          "WebMcpDocument": {
+            "kind": "interface",
+            "properties": {
+              "modelContext": {
+                "optional": true
+              }
+            }
+          },
+          "WebMcpTool": {
+            "kind": "interface",
+            "properties": {
+              "annotations": {
+                "optional": false
+              },
+              "description": {
+                "optional": false
+              },
+              "execute": {
+                "optional": false
+              },
+              "inputSchema": {
+                "optional": false
+              },
+              "name": {
+                "optional": false
+              }
+            }
+          },
+          "antigravityProfile": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 1,
+                "returnType": "Readonly<HostProfile>"
+              }
+            ]
+          },
+          "buildOpenAiNavigateNotification": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "OpenAiNavigateNotification"
+              }
+            ]
+          },
+          "claudeProfile": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 1,
+                "returnType": "Readonly<HostProfile>"
+              }
+            ]
+          },
+          "codexProfile": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 1,
+                "returnType": "Readonly<HostProfile>"
+              }
+            ]
+          },
+          "createOpenAiWindowBridge": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 0,
+                "returnType": "{ supported: boolean; callTool: (name: string, args?: Readonly<Record<string, unknown>>) => unknown; sendMessage: (prompt: string) => unknown; openLink(url: string): unknown; }"
+              }
+            ]
+          },
+          "createWebMcpBridge": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "{ readonly supported: boolean; ready: Promise<boolean>; updateModelContext(): Promise<void>; dispose(): void; }"
+              }
+            ]
+          },
+          "cursorProfile": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 1,
+                "returnType": "Readonly<HostProfile>"
+              }
+            ]
+          },
+          "defineAntigravitySurfaceMeta": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "{ \"com.google.antigravity/ui\": { group?: string; description?: string; label?: string; entrypoints: AntigravitySurfaceEntrypoint[]; }; ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<...>; resourceUri: `ui://${string}`; }; }"
+              }
+            ]
+          },
+          "defineClaudeSurfaceMeta": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }"
+              }
+            ]
+          },
+          "defineCodexSurfaceMeta": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "CodexUiMeta"
+              },
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; } & { ...; } & Partial<...>"
+              },
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; } & { ...; } & { ...; }"
+              }
+            ]
+          },
+          "defineCursorSurfaceMeta": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }"
+              }
+            ]
+          },
+          "defineOpenCodeSurfaceMeta": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }"
+              }
+            ]
+          },
+          "defineVSCodeSurfaceMeta": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }"
+              }
+            ]
+          },
+          "detectHost": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 0,
+                "returnType": "HostDetection"
+              }
+            ]
+          },
+          "isClaudeDesktopAgent": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "boolean"
+              }
+            ]
+          },
+          "isCursorClient": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "boolean"
+              }
+            ]
+          },
+          "isOpenAiNavigateNotification": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "boolean"
+              }
+            ]
+          },
+          "isOpenCodeClient": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "boolean"
+              }
+            ]
+          },
+          "isVSCodeClient": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "boolean"
+              }
+            ]
+          },
+          "normalizeHostId": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "HostId | undefined"
+              }
+            ]
+          },
+          "opencodeProfile": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 1,
+                "returnType": "Readonly<HostProfile>"
+              }
+            ]
+          },
+          "resolveHostProfile": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 0,
+                "returnType": "Readonly<HostProfile>"
+              }
+            ]
+          },
+          "supportsClaudeChannel": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 0,
+                "returnType": "boolean"
+              }
+            ]
+          },
+          "vscodeProfile": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 1,
+                "returnType": "Readonly<HostProfile>"
+              }
+            ]
+          }
+        }
+      },
+      "./hosts/antigravity": {
+        "exports": {
+          "AntigravityEntrypoint": {
+            "kind": "type",
+            "members": [
+              "aux_pane",
+              "cli",
+              "global"
+            ]
+          },
+          "AntigravitySurfaceEntrypoint": {
+            "kind": "type",
+            "properties": {
+              "title": {
+                "optional": true
+              },
+              "type": {
+                "optional": false
+              }
+            }
+          },
+          "AntigravitySurfaceOptions": {
+            "kind": "interface",
+            "properties": {
+              "csp": {
+                "optional": true
+              },
+              "description": {
+                "optional": true
+              },
+              "entrypoints": {
+                "optional": true
+              },
+              "group": {
+                "optional": true
+              },
+              "hideFloatingComposer": {
+                "optional": true
+              },
+              "label": {
+                "optional": true
+              },
+              "prefersBorder": {
+                "optional": true
+              },
+              "resourceUri": {
+                "optional": false
+              },
+              "scrollable": {
+                "optional": true
+              }
+            }
+          },
+          "antigravityProfile": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 1,
+                "returnType": "Readonly<HostProfile>"
+              }
+            ]
+          },
+          "defineAntigravitySurfaceMeta": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "{ \"com.google.antigravity/ui\": { group?: string; description?: string; label?: string; entrypoints: AntigravitySurfaceEntrypoint[]; }; ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<...>; resourceUri: `ui://${string}`; }; }"
+              }
+            ]
+          }
+        }
+      },
+      "./hosts/claude": {
+        "exports": {
+          "ClaudeEntrypoint": {
+            "kind": "type",
+            "members": [
+              "cli",
+              "desktop"
+            ]
+          },
+          "claudeProfile": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 1,
+                "returnType": "Readonly<HostProfile>"
+              }
+            ]
+          },
+          "defineClaudeSurfaceMeta": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }"
+              }
+            ]
+          },
+          "isClaudeDesktopAgent": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "boolean"
+              }
+            ]
+          },
+          "supportsClaudeChannel": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 0,
+                "returnType": "boolean"
+              }
+            ]
+          }
+        }
+      },
+      "./hosts/codex": {
+        "exports": {
+          "CodexEntrypoint": {
+            "kind": "type",
+            "members": [
+              "cli",
+              "deepLink",
+              "file",
+              "global",
+              "thread"
+            ]
+          },
+          "CodexSurfaceEntrypoint": {
+            "kind": "type",
+            "properties": {
+              "type": {
+                "optional": false
+              }
+            }
+          },
+          "CodexSurfaceOptions": {
+            "kind": "type",
+            "properties": {
+              "allowBlob": {
+                "optional": true
+              },
+              "csp": {
+                "optional": true
+              },
+              "entrypoints": {
+                "optional": true
+              },
+              "legacyWidgetMeta": {
+                "optional": true
+              },
+              "prefersBorder": {
+                "optional": true
+              },
+              "resourceUri": {
+                "optional": false
+              },
+              "scrollable": {
+                "optional": true
+              },
+              "widgetAccessible": {
+                "optional": true
+              }
+            }
+          },
+          "OpenAiNavigateNotification": {
+            "kind": "interface",
+            "properties": {
+              "jsonrpc": {
+                "optional": false
+              },
+              "method": {
+                "optional": false
+              },
+              "params": {
+                "optional": false
+              }
+            }
+          },
+          "OpenAiWindow": {
+            "kind": "interface",
+            "properties": {
+              "openai": {
+                "optional": true
+              }
+            }
+          },
+          "WebMcpBridgeOptions": {
+            "kind": "interface",
+            "properties": {
+              "description": {
+                "optional": true
+              },
+              "document": {
+                "optional": true
+              },
+              "name": {
+                "optional": true
+              },
+              "readState": {
+                "optional": false
+              },
+              "updateModelContext": {
+                "optional": false
+              }
+            }
+          },
+          "WebMcpDocument": {
+            "kind": "interface",
+            "properties": {
+              "modelContext": {
+                "optional": true
+              }
+            }
+          },
+          "WebMcpTool": {
+            "kind": "interface",
+            "properties": {
+              "annotations": {
+                "optional": false
+              },
+              "description": {
+                "optional": false
+              },
+              "execute": {
+                "optional": false
+              },
+              "inputSchema": {
+                "optional": false
+              },
+              "name": {
+                "optional": false
+              }
+            }
+          },
+          "buildOpenAiNavigateNotification": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "OpenAiNavigateNotification"
+              }
+            ]
+          },
+          "codexProfile": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 1,
+                "returnType": "Readonly<HostProfile>"
+              }
+            ]
+          },
+          "createOpenAiWindowBridge": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 0,
+                "returnType": "{ supported: boolean; callTool: (name: string, args?: Readonly<Record<string, unknown>>) => unknown; sendMessage: (prompt: string) => unknown; openLink(url: string): unknown; }"
+              }
+            ]
+          },
+          "createWebMcpBridge": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "{ readonly supported: boolean; ready: Promise<boolean>; updateModelContext(): Promise<void>; dispose(): void; }"
+              }
+            ]
+          },
+          "defineCodexSurfaceMeta": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "CodexUiMeta"
+              },
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; } & { ...; } & Partial<...>"
+              },
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; } & { ...; } & { ...; }"
+              }
+            ]
+          },
+          "isOpenAiNavigateNotification": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "boolean"
+              }
+            ]
+          }
+        }
+      },
+      "./hosts/cursor": {
+        "exports": {
+          "CursorEntrypoint": {
+            "kind": "type",
+            "members": [
+              "cli",
+              "ide"
+            ]
+          },
+          "cursorProfile": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 1,
+                "returnType": "Readonly<HostProfile>"
+              }
+            ]
+          },
+          "defineCursorSurfaceMeta": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }"
+              }
+            ]
+          },
+          "isCursorClient": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "boolean"
+              }
+            ]
+          }
+        }
+      },
+      "./hosts/opencode": {
+        "exports": {
+          "OpenCodeEntrypoint": {
+            "kind": "type",
+            "members": [
+              "cli",
+              "ide"
+            ]
+          },
+          "defineOpenCodeSurfaceMeta": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "{ ui: { prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }; }"
+              }
+            ]
+          },
+          "isOpenCodeClient": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "boolean"
+              }
+            ]
+          },
+          "opencodeProfile": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 1,
+                "returnType": "Readonly<HostProfile>"
+              }
+            ]
+          }
+        }
+      },
+      "./plugins": {
+        "exports": {
+          "CompiledPluginBundle": {
+            "kind": "interface",
+            "properties": {
+              "diagnostics": {
+                "optional": false
+              },
+              "files": {
+                "optional": false
+              },
+              "target": {
+                "optional": false
+              }
+            }
+          },
+          "PluginCompileOptions": {
+            "kind": "interface",
+            "properties": {
+              "htmlSnapshots": {
+                "optional": true
+              },
+              "marketplace": {
+                "optional": true
+              },
+              "previousVersion": {
+                "optional": true
+              },
+              "requireAbsoluteCommand": {
+                "optional": true
+              }
+            }
+          },
+          "PluginDiagnostic": {
+            "kind": "interface",
+            "properties": {
+              "code": {
+                "optional": false
+              },
+              "message": {
+                "optional": false
+              },
+              "path": {
+                "optional": false
+              },
+              "severity": {
+                "optional": false
+              }
+            }
+          },
+          "PluginDoctorOptions": {
+            "kind": "interface",
+            "properties": {
+              "compiledFiles": {
+                "optional": true
+              },
+              "htmlSnapshots": {
+                "optional": true
+              },
+              "manifest": {
+                "optional": false
+              },
+              "previousVersion": {
+                "optional": true
+              },
+              "requireAbsoluteCommand": {
+                "optional": true
+              }
+            }
+          },
+          "PluginHooks": {
+            "kind": "type"
+          },
+          "PluginLinkExpectation": {
+            "kind": "interface",
+            "properties": {
+              "configJson": {
+                "optional": false
+              },
+              "expectedArgs": {
+                "optional": true
+              },
+              "expectedCommand": {
+                "optional": false
+              },
+              "requiredEnv": {
+                "optional": true
+              },
+              "serverName": {
+                "optional": false
+              },
+              "target": {
+                "optional": false
+              }
+            }
+          },
+          "PluginLinkResult": {
+            "kind": "interface",
+            "properties": {
+              "linked": {
+                "optional": false
+              },
+              "reasons": {
+                "optional": false
+              }
+            }
+          },
+          "PluginTarget": {
+            "kind": "type",
+            "members": [
+              "antigravity",
+              "claude",
+              "codex",
+              "cursor",
+              "opencode"
+            ]
+          },
+          "PortableMcpServer": {
+            "kind": "type",
+            "properties": {
+              "args": {
+                "optional": true
+              },
+              "command": {
+                "optional": true
+              },
+              "env": {
+                "optional": true
+              },
+              "type": {
+                "optional": true
+              },
+              "url": {
+                "optional": true
+              }
+            }
+          },
+          "PortablePluginManifest": {
+            "kind": "interface",
+            "properties": {
+              "author": {
+                "optional": true
+              },
+              "commandsDir": {
+                "optional": true
+              },
+              "description": {
+                "optional": false
+              },
+              "displayName": {
+                "optional": true
+              },
+              "homepage": {
+                "optional": true
+              },
+              "hooks": {
+                "optional": true
+              },
+              "interface": {
+                "optional": true
+              },
+              "keywords": {
+                "optional": true
+              },
+              "license": {
+                "optional": true
+              },
+              "logo": {
+                "optional": true
+              },
+              "mcpServers": {
+                "optional": false
+              },
+              "name": {
+                "optional": false
+              },
+              "repository": {
+                "optional": true
+              },
+              "rulesDir": {
+                "optional": true
+              },
+              "skillsDir": {
+                "optional": true
+              },
+              "suggestedPrompts": {
+                "optional": true
+              },
+              "surfaces": {
+                "optional": true
+              },
+              "version": {
+                "optional": false
+              }
+            }
+          },
+          "StandaloneMcpConfig": {
+            "kind": "interface",
+            "properties": {
+              "content": {
+                "optional": false
+              },
+              "format": {
+                "optional": false
+              },
+              "target": {
+                "optional": false
+              }
+            }
+          },
+          "compileAllPluginBundles": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 3,
+                "minArgs": 1,
+                "returnType": "readonly CompiledPluginBundle[]"
+              }
+            ]
+          },
+          "compilePluginBundle": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 3,
+                "minArgs": 2,
+                "returnType": "CompiledPluginBundle"
+              }
+            ]
+          },
+          "diagnosePluginBundle": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "readonly PluginDiagnostic[]"
+              }
+            ]
+          },
+          "formatStandaloneMcpConfig": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 3,
+                "minArgs": 3,
+                "returnType": "StandaloneMcpConfig"
+              }
+            ]
+          },
+          "verifyPluginLink": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "PluginLinkResult"
+              }
+            ]
+          }
+        }
+      },
+      "./server": {
+        "exports": {
+          "ActionIdentity": {
+            "kind": "interface",
+            "properties": {
+              "approvalDigest": {
+                "optional": false
+              },
+              "canonicalInput": {
+                "optional": false
+              },
+              "idempotencyKey": {
+                "optional": false
+              }
+            }
+          },
+          "ApprovalBinding": {
+            "kind": "interface",
+            "properties": {
+              "approvalDigest": {
+                "optional": false
+              },
+              "canonicalInput": {
+                "optional": true
+              },
+              "expiresAt": {
+                "optional": false
+              },
+              "idempotencyKey": {
+                "optional": true
+              },
+              "state": {
+                "optional": false
+              }
+            }
+          },
+          "ApprovalStore": {
+            "kind": "interface",
+            "properties": {
+              "get": {
+                "optional": false
+              },
+              "issue": {
+                "optional": false
+              }
+            }
+          },
+          "CallToolOptions": {
+            "kind": "interface",
+            "properties": {
+              "expectedVersion": {
+                "optional": true
+              }
+            }
+          },
+          "Confirmation": {
+            "kind": "type",
+            "properties": {
+              "allowed": {
+                "optional": false
+              },
+              "status": {
+                "optional": false
+              }
+            }
+          },
+          "ConfirmationOptions": {
+            "kind": "interface",
+            "properties": {
+              "approvalDigest": {
+                "optional": true
+              },
+              "approvalStore": {
+                "optional": true
+              },
+              "elicit": {
+                "optional": true
+              },
+              "expiresAt": {
+                "optional": true
+              },
+              "idempotencyKey": {
+                "optional": true
+              },
+              "input": {
+                "optional": true
+              },
+              "message": {
+                "optional": false
+              },
+              "mode": {
+                "optional": false
+              },
+              "state": {
+                "optional": true
+              }
+            }
+          },
+          "ConfirmationUnavailableError": {
+            "constructors": [
+              {
+                "maxArgs": 1,
+                "minArgs": 0
+              }
+            ],
+            "kind": "class",
+            "methods": {},
+            "properties": {
+              "cause": {
+                "optional": true
+              },
+              "message": {
+                "optional": false
+              },
+              "name": {
+                "optional": false
+              },
+              "stack": {
+                "optional": true
+              }
+            }
+          },
+          "ExecutionOptions": {
+            "kind": "interface",
+            "properties": {
+              "approvalDigest": {
+                "optional": false
+              },
+              "approvalStore": {
+                "optional": true
+              },
+              "elicit": {
+                "optional": true
+              },
+              "expiresAt": {
+                "optional": true
+              },
+              "idempotencyKey": {
+                "optional": false
+              },
+              "input": {
+                "optional": false
+              },
+              "message": {
+                "optional": false
+              },
+              "mode": {
+                "optional": false
+              },
+              "state": {
+                "optional": true
+              },
+              "store": {
+                "optional": true
+              }
+            }
+          },
+          "ExecutionPhase": {
+            "kind": "type",
+            "members": [
+              "answer",
+              "mutation",
+              "prompt",
+              "request"
+            ]
+          },
+          "ExecutionResult": {
+            "kind": "type",
+            "properties": {
+              "allowed": {
+                "optional": false
+              },
+              "status": {
+                "optional": false
+              }
+            }
+          },
+          "HostSignals": {
+            "kind": "interface",
+            "properties": {
+              "capabilities": {
+                "optional": false
+              },
+              "identity": {
+                "optional": true
+              }
+            }
+          },
+          "IdempotencyConflictError": {
+            "constructors": [
+              {
+                "maxArgs": 0,
+                "minArgs": 0
+              }
+            ],
+            "kind": "class",
+            "methods": {},
+            "properties": {
+              "cause": {
+                "optional": true
+              },
+              "message": {
+                "optional": false
+              },
+              "name": {
+                "optional": false
+              },
+              "stack": {
+                "optional": true
+              },
+              "status": {
+                "optional": false
+              }
+            }
+          },
+          "IdempotencyStore": {
+            "kind": "interface",
+            "properties": {
+              "run": {
+                "optional": false
+              }
+            }
+          },
+          "LoopbackBridgeOptions": {
+            "kind": "interface",
+            "properties": {
+              "callTool": {
+                "optional": false
+              },
+              "maxBodyBytes": {
+                "optional": true
+              },
+              "protocol": {
+                "optional": true
+              },
+              "workspaceId": {
+                "optional": false
+              }
+            }
+          },
+          "LoopbackDecision": {
+            "kind": "type",
+            "properties": {
+              "ok": {
+                "optional": false
+              }
+            }
+          },
+          "LoopbackOptions": {
+            "kind": "interface",
+            "properties": {
+              "protocol": {
+                "optional": true
+              },
+              "workspaceId": {
+                "optional": false
+              }
+            }
+          },
+          "LoopbackRequest": {
+            "kind": "interface",
+            "properties": {
+              "headers": {
+                "optional": false
+              },
+              "headersDistinct": {
+                "optional": true
+              },
+              "method": {
+                "optional": true
+              },
+              "url": {
+                "optional": true
+              }
+            }
+          },
+          "LoopbackResponse": {
+            "kind": "interface",
+            "properties": {
+              "end": {
+                "optional": false
+              },
+              "setHeader": {
+                "optional": false
+              },
+              "statusCode": {
+                "optional": false
+              }
+            }
+          },
+          "Progress": {
+            "kind": "interface",
+            "properties": {
+              "message": {
+                "optional": true
+              },
+              "progress": {
+                "optional": false
+              },
+              "total": {
+                "optional": true
+              }
+            }
+          },
+          "ProgressNotification": {
+            "kind": "interface",
+            "properties": {
+              "jsonrpc": {
+                "optional": false
+              },
+              "method": {
+                "optional": false
+              },
+              "params": {
+                "optional": false
+              }
+            }
+          },
+          "ProtocolContext": {
+            "kind": "interface",
+            "properties": {
+              "capabilities": {
+                "optional": false
+              },
+              "clientInfo": {
+                "optional": true
+              },
+              "expectedVersion": {
+                "optional": true
+              },
+              "inputResponses": {
+                "optional": true
+              },
+              "method": {
+                "optional": false
+              },
+              "protocolVersion": {
+                "optional": false
+              },
+              "requestState": {
+                "optional": true
+              }
+            }
+          },
+          "Route": {
+            "kind": "type",
+            "properties": {
+              "id": {
+                "optional": false
+              },
+              "tier": {
+                "optional": false
+              }
+            }
+          },
+          "Task": {
+            "kind": "interface",
+            "properties": {
+              "createdAt": {
+                "optional": false
+              },
+              "lastUpdatedAt": {
+                "optional": false
+              },
+              "pollIntervalMs": {
+                "optional": true
+              },
+              "status": {
+                "optional": false
+              },
+              "statusMessage": {
+                "optional": true
+              },
+              "taskId": {
+                "optional": false
+              },
+              "ttlMs": {
+                "optional": false
+              }
+            }
+          },
+          "TaskDetail": {
+            "kind": "type",
+            "properties": {
+              "createdAt": {
+                "optional": false
+              },
+              "lastUpdatedAt": {
+                "optional": false
+              },
+              "pollIntervalMs": {
+                "optional": true
+              },
+              "status": {
+                "optional": false
+              },
+              "statusMessage": {
+                "optional": true
+              },
+              "taskId": {
+                "optional": false
+              },
+              "ttlMs": {
+                "optional": false
+              }
+            }
+          },
+          "TaskHooks": {
+            "kind": "interface",
+            "properties": {
+              "create": {
+                "optional": false
+              },
+              "tasks/cancel": {
+                "optional": false
+              },
+              "tasks/get": {
+                "optional": false
+              },
+              "tasks/update": {
+                "optional": false
+              }
+            }
+          },
+          "UnsupportedProtocolVersionError": {
+            "constructors": [
+              {
+                "maxArgs": 1,
+                "minArgs": 1
+              }
+            ],
+            "kind": "class",
+            "methods": {},
+            "properties": {
+              "cause": {
+                "optional": true
+              },
+              "code": {
+                "optional": false
+              },
+              "data": {
+                "optional": false
+              },
+              "message": {
+                "optional": false
+              },
+              "name": {
+                "optional": false
+              },
+              "stack": {
+                "optional": true
+              }
+            }
+          },
+          "VersionConflictError": {
+            "constructors": [
+              {
+                "maxArgs": 2,
+                "minArgs": 2
+              }
+            ],
+            "kind": "class",
+            "methods": {
+              "toRpcError": {
+                "optional": false,
+                "signatures": [
+                  {
+                    "isAsync": false,
+                    "maxArgs": 0,
+                    "minArgs": 0,
+                    "returnType": "{ code: number; message: string; data: { expectedVersion: string; status: number; code: string; currentVersion: string; refreshRequired: boolean; }; }"
+                  }
+                ]
+              }
+            },
+            "properties": {
+              "cause": {
+                "optional": true
+              },
+              "code": {
+                "optional": false
+              },
+              "currentVersion": {
+                "optional": false
+              },
+              "data": {
+                "optional": false
+              },
+              "expectedVersion": {
+                "optional": false
+              },
+              "message": {
+                "optional": false
+              },
+              "name": {
+                "optional": false
+              },
+              "refreshRequired": {
+                "optional": false
+              },
+              "stack": {
+                "optional": true
+              },
+              "status": {
+                "optional": false
+              }
+            }
+          },
+          "VersionStore": {
+            "kind": "interface",
+            "properties": {
+              "currentVersion": {
+                "optional": false
+              },
+              "transact": {
+                "optional": false
+              }
+            }
+          },
+          "assertCallToolResultBudget": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "T"
+              }
+            ]
+          },
+          "canonicalizeJson": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "string"
+              }
+            ]
+          },
+          "compileCsp": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 2,
+                "returnType": "Readonly<Partial<Record<CspDirective, readonly string[]>>>"
+              }
+            ]
+          },
+          "confirmAction": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": true,
+                "maxArgs": 2,
+                "minArgs": 2,
+                "returnType": "Promise<Confirmation>"
+              }
+            ]
+          },
+          "createLoopbackBridgeHandler": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "(req: LoopbackRequest & AsyncIterable<Uint8Array<ArrayBufferLike>>, res: LoopbackResponse) => Promise<...>"
+              }
+            ]
+          },
+          "createMemoryApprovalStore": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 0,
+                "returnType": "ApprovalStore"
+              }
+            ]
+          },
+          "createMemoryIdempotencyStore": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 0,
+                "returnType": "IdempotencyStore"
+              }
+            ]
+          },
+          "createMemoryVersionStore": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 0,
+                "minArgs": 0,
+                "returnType": "VersionStore"
+              }
+            ]
+          },
+          "createProgressReporter": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 2,
+                "returnType": "{ report({ progress, total, message }: Progress): Promise<void>; close(): void; }"
+              }
+            ]
+          },
+          "createProtocolResolver": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 0,
+                "minArgs": 0,
+                "returnType": "({ method, params }: { method: string; params?: unknown; }) => ProtocolContext"
+              }
+            ]
+          },
+          "createVersionedGuard": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 0,
+                "returnType": "{ currentVersion: (key: string) => Promise<string>; run<T>(key: string, expectedVersion: string, mutate: () => T | Promise<T>): Promise<{ result: Awaited<T>; version: string; }>; }"
+              }
+            ]
+          },
+          "defineAppOnlyToolMeta": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 0,
+                "minArgs": 0,
+                "returnType": "{ ui: { visibility: [\"app\"]; }; }"
+              }
+            ]
+          },
+          "defineAppSurface": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "AppSurface"
+              }
+            ]
+          },
+          "executeConfirmedAction": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": true,
+                "maxArgs": 3,
+                "minArgs": 3,
+                "returnType": "Promise<ExecutionResult<T>>"
+              }
+            ]
+          },
+          "guardLoopbackRequest": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 2,
+                "returnType": "LoopbackDecision"
+              }
+            ]
+          },
+          "handshakeResult": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 2,
+                "returnType": "InitializeResult | DiscoverResult"
+              }
+            ]
+          },
+          "isolateStdio": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 0,
+                "returnType": "() => void"
+              }
+            ]
+          },
+          "resolveRoute": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 3,
+                "minArgs": 2,
+                "returnType": "T"
+              }
+            ]
+          },
+          "runWithExpectedVersion": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": true,
+                "maxArgs": 4,
+                "minArgs": 4,
+                "returnType": "Promise<{ result: Awaited<T>; version: string; }>"
+              }
+            ]
+          },
+          "supportsApps": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "boolean"
+              }
+            ]
+          },
+          "taskHooksFor": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 2,
+                "minArgs": 2,
+                "returnType": "TaskHooks | undefined"
+              }
+            ]
+          }
+        }
+      },
+      "./surface": {
+        "exports": {
+          "AppHtmlSource": {
+            "kind": "type",
+            "properties": {
+              "build": {
+                "optional": false
+              }
+            }
+          },
+          "DeepLinkError": {
+            "constructors": [
+              {
+                "maxArgs": 0,
+                "minArgs": 0
+              }
+            ],
+            "kind": "class",
+            "methods": {},
+            "properties": {
+              "cause": {
+                "optional": true
+              },
+              "message": {
+                "optional": false
+              },
+              "name": {
+                "optional": false
+              },
+              "stack": {
+                "optional": true
+              }
+            }
+          },
+          "DeepLinkState": {
+            "kind": "interface",
+            "properties": {
+              "params": {
+                "optional": true
+              },
+              "target": {
+                "optional": true
+              },
+              "view": {
+                "optional": false
+              }
+            }
+          },
+          "buildDeepLinkUrl": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 3,
+                "minArgs": 2,
+                "returnType": "string"
+              }
+            ]
+          },
+          "decodeDeepLinkState": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "DeepLinkState"
+              }
+            ]
+          },
+          "defineAppSurface": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "AppSurface"
+              }
+            ]
+          },
+          "encodeDeepLinkState": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "string"
+              }
+            ]
+          },
+          "parseDeepLinkUrl": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "DeepLinkState"
+              }
+            ]
+          },
+          "snapshotAppHtml": {
+            "kind": "function",
+            "signatures": [
+              {
+                "isAsync": false,
+                "maxArgs": 1,
+                "minArgs": 1,
+                "returnType": "AppHtmlSnapshot"
+              }
+            ]
+          }
+        }
+      },
+      "./testing": {
+        "exports": {
+          "hostFixtures": {
+            "kind": "variable",
+            "properties": {
+              "precedence": {
+                "optional": false
+              },
+              "profiles": {
+                "optional": false
+              }
+            }
+          },
+          "mcpFixtures": {
+            "kind": "variable",
+            "properties": {
+              "call": {
+                "optional": false
+              },
+              "discover": {
+                "optional": false
+              },
+              "discoverResult": {
+                "optional": false
+              },
+              "initialize": {
+                "optional": false
+              },
+              "initializeResult": {
+                "optional": false
+              },
+              "inputRequired": {
+                "optional": false
+              },
+              "retry": {
+                "optional": false
+              }
+            }
+          },
+          "surfaceFixtures": {
+            "kind": "variable",
+            "properties": {
+              "cspCases": {
+                "optional": false
+              },
+              "maxResourceBytes": {
+                "optional": false
+              },
+              "maxToolResultBytes": {
+                "optional": false
+              },
+              "mimeType": {
+                "optional": false
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
