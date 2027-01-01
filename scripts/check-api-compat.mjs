@@ -13,6 +13,11 @@ const TYPE_PREDICATE_KINDS = new Set(["this", "identifier", "asserts_this", "ass
 const PY_KINDS = new Set(["function", "async_function", "class", "typed_dict", "variable"]);
 const PY_PARAM_KINDS = new Set(["posonly", "pos_or_kw", "kwonly"]);
 
+const NODE_IMPORT_CONDITIONS = new Set(["node", "import", "default"]);
+const NODE_REQUIRE_CONDITIONS = new Set(["node", "require", "default"]);
+const NODE_TYPES_CONDITIONS = new Set(["types", "node", "import", "default"]);
+const TS_CHECK_FLAG_READONLY = 8; // ts.CheckFlags.Readonly
+
 const BUILTIN_OBJECT_NAMES = new Set([
   "Array",
   "ReadonlyArray",
@@ -199,8 +204,6 @@ def apply_partial_signature(sig, n_pos, bound_kw_names):
             p["kind"] = "kwonly"
         remaining.append(p)
 
-    # In Python functools.partial, binding any positional-or-keyword param by keyword
-    # makes it and all subsequent pos_or_kw params keyword-only and drops *args.
     has_varargs = sig["hasVarArgs"] and not kw_triggered
     return finalize_signature(
         params=remaining,
@@ -431,6 +434,89 @@ def eval_string_seq(expr, path):
     raise ValueError(f"{path}: unsupported dynamic __all__ expression")
 
 
+def eval_static_bool(expr, type_checking_names, typing_modules):
+    if isinstance(expr, ast.Constant):
+        if isinstance(expr.value, (bool, int, float, str, bytes, type(None))):
+            return bool(expr.value)
+        return None
+    if isinstance(expr, ast.Name) and expr.id in type_checking_names:
+        return False
+    if (
+        isinstance(expr, ast.Attribute)
+        and expr.attr == "TYPE_CHECKING"
+        and isinstance(expr.value, ast.Name)
+        and expr.value.id in typing_modules
+    ):
+        return False
+    if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, ast.Not):
+        inner = eval_static_bool(expr.operand, type_checking_names, typing_modules)
+        return None if inner is None else (not inner)
+    if isinstance(expr, ast.BoolOp):
+        vals = [eval_static_bool(v, type_checking_names, typing_modules) for v in expr.values]
+        if isinstance(expr.op, ast.And):
+            if any(v is False for v in vals):
+                return False
+            if all(v is True for v in vals):
+                return True
+            return None
+        if isinstance(expr.op, ast.Or):
+            if any(v is True for v in vals):
+                return True
+            if all(v is False for v in vals):
+                return False
+            return None
+    return None
+
+
+def collect_mutated_module_names(stmts):
+    mutated = set()
+
+    def walk(node):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            mutated.add(node.name)
+            return
+        if isinstance(node, ast.ClassDef):
+            mutated.add(node.name)
+            return
+        if isinstance(node, ast.Lambda):
+            return
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                mutated.add(alias.asname or alias.name.split(".")[0])
+            return
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name != "*":
+                    mutated.add(alias.asname or alias.name)
+            return
+        if isinstance(node, ast.Assign):
+            for t in node.targets:
+                mutated.update(collect_target_names(t))
+        elif isinstance(node, (ast.AnnAssign, ast.AugAssign)):
+            if isinstance(node.target, ast.Name):
+                mutated.add(node.target.id)
+        elif isinstance(node, ast.NamedExpr) and isinstance(node.target, ast.Name):
+            mutated.add(node.target.id)
+        elif isinstance(node, ast.Delete):
+            for t in node.targets:
+                mutated.update(collect_target_names(t))
+        elif isinstance(node, (ast.For, ast.AsyncFor)):
+            mutated.update(collect_target_names(node.target))
+        elif isinstance(node, (ast.With, ast.AsyncWith)):
+            for item in node.items:
+                if item.optional_vars is not None:
+                    mutated.update(collect_target_names(item.optional_vars))
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            mutated.add(node.name)
+
+        for child in ast.iter_child_nodes(node):
+            walk(child)
+
+    for stmt in stmts:
+        walk(stmt)
+    return mutated
+
+
 def check_unhandled_all_mutations(tree, path, handled_node_ids):
     def walk(node, in_local_scope=False):
         if isinstance(node, ast.Global) and "__all__" in node.names:
@@ -502,10 +588,9 @@ def parse_module(path, mod_name):
     source = path.read_text(encoding="utf-8")
     tree = ast.parse(source, filename=str(path))
 
-    # Sequential symbol table: each entry is (kind_tag, payload)
-    # kind_tag in: "def", "class_raw", "var", "alias", "reexport", "external"
     bindings = {}
     authored_names = set()
+    dynamic_mutated = set()
     explicit_all = None
     handled_all_ids = set()
 
@@ -517,181 +602,214 @@ def parse_module(path, mod_name):
     dc_modules = set()
     td_names = set()
     td_modules = set()
+    type_checking_names = set()
     required_names = {"Required"}
     not_required_names = {"NotRequired"}
     annotated_names = {"Annotated"}
     classvar_names = {"ClassVar"}
     local_td_classes = {}
 
-    for node in tree.body:
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                local = alias.asname or alias.name.split(".")[0]
-                bindings[local] = ("external", None)
-                authored_names.discard(local)
-                if alias.name == "functools":
-                    functools_modules.add(local)
-                elif alias.name == "dataclasses":
-                    dc_modules.add(local)
-                elif alias.name in ("typing", "typing_extensions"):
-                    td_modules.add(local)
-        elif isinstance(node, ast.ImportFrom):
-            if node.level > 0:
-                pkg_parts = mod_name.split(".")
-                if path.name != "__init__.py":
-                    pkg_parts = pkg_parts[:-1]
-                up = node.level - 1
-                if up <= len(pkg_parts):
-                    base_parts = pkg_parts[: len(pkg_parts) - up] if up else pkg_parts
-                    target_mod = ".".join(base_parts + ([node.module] if node.module else []))
-                    for alias in node.names:
-                        if alias.name != "*":
-                            local_name = alias.asname or alias.name
-                            bindings[local_name] = ("reexport", (target_mod, alias.name))
-                            authored_names.discard(local_name)
-            else:
-                mod = node.module or ""
+    def process_statements(stmts, top_level=True):
+        nonlocal explicit_all
+        for node in stmts:
+            if isinstance(node, ast.Import):
                 for alias in node.names:
-                    if alias.name == "*":
-                        continue
-                    local = alias.asname or alias.name
+                    local = alias.asname or alias.name.split(".")[0]
                     bindings[local] = ("external", None)
                     authored_names.discard(local)
-                    if mod == "functools" and alias.name == "partial":
-                        partial_names.add(local)
-                    elif mod == "dataclasses":
-                        if alias.name == "dataclass":
-                            dc_names.add(local)
-                        elif alias.name == "field":
-                            field_names.add(local)
-                        elif alias.name == "KW_ONLY":
-                            kw_only_names.add(local)
-                    elif mod in ("typing", "typing_extensions"):
-                        if alias.name == "TypedDict":
-                            td_names.add(local)
-                        elif alias.name == "Required":
-                            required_names.add(local)
-                        elif alias.name == "NotRequired":
-                            not_required_names.add(local)
-                        elif alias.name == "Annotated":
-                            annotated_names.add(local)
-                        elif alias.name == "ClassVar":
-                            classvar_names.add(local)
-        elif isinstance(node, ast.FunctionDef):
-            bindings[node.name] = ("def", {
-                "kind": "function",
-                "signature": extract_signature(node, strip_receiver=False),
-            })
-            authored_names.add(node.name)
-        elif isinstance(node, ast.AsyncFunctionDef):
-            bindings[node.name] = ("def", {
-                "kind": "async_function",
-                "signature": extract_signature(node, strip_receiver=False),
-            })
-            authored_names.add(node.name)
-        elif isinstance(node, ast.ClassDef):
-            if any(is_typed_dict_base(b, td_names, td_modules, local_td_classes) for b in node.bases):
-                td_entry = extract_typed_dict(
-                    node, local_td_classes, required_names, not_required_names, annotated_names
-                )
-                bindings[node.name] = ("def", td_entry)
-                local_td_classes[node.name] = td_entry
-            else:
-                dc_opts = get_dataclass_options(node, dc_names, dc_modules)
-                bindings[node.name] = ("class_raw", extract_class_raw(
-                    node, dc_opts, field_names, dc_modules, classvar_names, kw_only_names
-                ))
-            authored_names.add(node.name)
-        elif isinstance(node, ast.Delete):
-            for t in node.targets:
-                if isinstance(t, ast.Name):
-                    if t.id == "__all__":
-                        raise ValueError(f"{path}: deleting __all__ is unsupported")
-                    bindings.pop(t.id, None)
-                    authored_names.discard(t.id)
-                    local_td_classes.pop(t.id, None)
-        elif isinstance(node, ast.Assign):
-            for t in node.targets:
-                if isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name) and t.value.id == "__all__":
-                    raise ValueError(f"{path}: subscript assignment to __all__ is unsupported")
-            names = []
-            for target in node.targets:
-                names.extend(collect_target_names(target))
-            if "__all__" in names:
-                explicit_all = eval_string_seq(node.value, path)
-                handled_all_ids.add(id(node))
-            for name in names:
-                if name == "__all__":
-                    continue
-                authored_names.add(name)
-                if len(names) == 1 and isinstance(node.value, ast.Call):
-                    func_td = extract_functional_typed_dict(
-                        node.value, td_names, td_modules, required_names, not_required_names, annotated_names
-                    )
-                    if func_td is not None:
-                        bindings[name] = ("def", func_td)
-                        local_td_classes[name] = func_td
-                        continue
-                if len(names) == 1:
-                    parsed_alias = parse_partial_expr(node.value, partial_names, functools_modules)
-                    if parsed_alias is not None:
-                        bindings[name] = ("alias", parsed_alias)
-                        continue
-                bindings[name] = ("var", {"kind": "variable"})
-        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-            name = node.target.id
-            if name == "__all__":
-                if node.value is None:
-                    raise ValueError(f"{path}: uninitialized __all__ annotation is unsupported")
-                explicit_all = eval_string_seq(node.value, path)
-                handled_all_ids.add(id(node))
-            else:
-                authored_names.add(name)
-                if node.value is not None:
-                    parsed_alias = parse_partial_expr(node.value, partial_names, functools_modules)
-                    if parsed_alias is not None:
-                        bindings[name] = ("alias", parsed_alias)
-                    else:
-                        bindings[name] = ("var", {"kind": "variable"})
-                elif name not in bindings:
-                    bindings[name] = ("var", {"kind": "variable"})
-        elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name):
-            if node.target.id == "__all__":
-                if not isinstance(node.op, ast.Add) or explicit_all is None:
-                    raise ValueError(f"{path}: unsupported __all__ augmented assignment")
-                explicit_all = explicit_all + eval_string_seq(node.value, path)
-                handled_all_ids.add(id(node))
-        elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
-            fn = node.value.func
-            if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id == "__all__":
-                if explicit_all is None:
-                    raise ValueError(f"{path}: __all__.{fn.attr}() called before __all__ definition")
-                call = node.value
-                if fn.attr == "append" and len(call.args) == 1 and not call.keywords:
-                    arg = call.args[0]
-                    if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
-                        explicit_all = explicit_all + [arg.value]
-                        handled_all_ids.add(id(node))
-                    else:
-                        raise ValueError(f"{path}: dynamic argument to __all__.append()")
-                elif fn.attr == "extend" and len(call.args) == 1 and not call.keywords:
-                    explicit_all = explicit_all + eval_string_seq(call.args[0], path)
-                    handled_all_ids.add(id(node))
-                elif fn.attr == "remove" and len(call.args) == 1 and not call.keywords:
-                    arg = call.args[0]
-                    if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
-                        explicit_all = [x for x in explicit_all if x != arg.value]
-                        handled_all_ids.add(id(node))
-                    else:
-                        raise ValueError(f"{path}: dynamic argument to __all__.remove()")
+                    if alias.name == "functools":
+                        functools_modules.add(local)
+                    elif alias.name == "dataclasses":
+                        dc_modules.add(local)
+                    elif alias.name in ("typing", "typing_extensions"):
+                        td_modules.add(local)
+            elif isinstance(node, ast.ImportFrom):
+                if node.level > 0:
+                    pkg_parts = mod_name.split(".")
+                    if path.name != "__init__.py":
+                        pkg_parts = pkg_parts[:-1]
+                    up = node.level - 1
+                    if up <= len(pkg_parts):
+                        base_parts = pkg_parts[: len(pkg_parts) - up] if up else pkg_parts
+                        target_mod = ".".join(base_parts + ([node.module] if node.module else []))
+                        for alias in node.names:
+                            if alias.name != "*":
+                                local_name = alias.asname or alias.name
+                                bindings[local_name] = ("reexport", (target_mod, alias.name))
+                                authored_names.discard(local_name)
                 else:
-                    raise ValueError(f"{path}: unsupported mutation __all__.{fn.attr}()")
+                    mod = node.module or ""
+                    for alias in node.names:
+                        if alias.name == "*":
+                            continue
+                        local = alias.asname or alias.name
+                        bindings[local] = ("external", None)
+                        authored_names.discard(local)
+                        if mod == "functools" and alias.name == "partial":
+                            partial_names.add(local)
+                        elif mod == "dataclasses":
+                            if alias.name == "dataclass":
+                                dc_names.add(local)
+                            elif alias.name == "field":
+                                field_names.add(local)
+                            elif alias.name == "KW_ONLY":
+                                kw_only_names.add(local)
+                        elif mod in ("typing", "typing_extensions"):
+                            if alias.name == "TypedDict":
+                                td_names.add(local)
+                            elif alias.name == "Required":
+                                required_names.add(local)
+                            elif alias.name == "NotRequired":
+                                not_required_names.add(local)
+                            elif alias.name == "Annotated":
+                                annotated_names.add(local)
+                            elif alias.name == "ClassVar":
+                                classvar_names.add(local)
+                            elif alias.name == "TYPE_CHECKING":
+                                type_checking_names.add(local)
+            elif isinstance(node, ast.FunctionDef):
+                bindings[node.name] = ("def", {
+                    "kind": "function",
+                    "signature": extract_signature(node, strip_receiver=False),
+                })
+                authored_names.add(node.name)
+            elif isinstance(node, ast.AsyncFunctionDef):
+                bindings[node.name] = ("def", {
+                    "kind": "async_function",
+                    "signature": extract_signature(node, strip_receiver=False),
+                })
+                authored_names.add(node.name)
+            elif isinstance(node, ast.ClassDef):
+                if any(is_typed_dict_base(b, td_names, td_modules, local_td_classes) for b in node.bases):
+                    td_entry = extract_typed_dict(
+                        node, local_td_classes, required_names, not_required_names, annotated_names
+                    )
+                    bindings[node.name] = ("def", td_entry)
+                    local_td_classes[node.name] = td_entry
+                else:
+                    dc_opts = get_dataclass_options(node, dc_names, dc_modules)
+                    bindings[node.name] = ("class_raw", extract_class_raw(
+                        node, dc_opts, field_names, dc_modules, classvar_names, kw_only_names
+                    ))
+                authored_names.add(node.name)
+            elif isinstance(node, ast.Delete):
+                for t in node.targets:
+                    if isinstance(t, ast.Name):
+                        if t.id == "__all__":
+                            raise ValueError(f"{path}: deleting __all__ is unsupported")
+                        bindings.pop(t.id, None)
+                        authored_names.discard(t.id)
+                        local_td_classes.pop(t.id, None)
+                        type_checking_names.discard(t.id)
+            elif isinstance(node, ast.Assign):
+                for t in node.targets:
+                    if isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name) and t.value.id == "__all__":
+                        raise ValueError(f"{path}: unsupported subscript mutation of __all__")
+                names = []
+                for target in node.targets:
+                    names.extend(collect_target_names(target))
+                if "__all__" in names:
+                    if not top_level:
+                        raise ValueError(f"{path}: conditional assignment to __all__ is unsupported")
+                    explicit_all = eval_string_seq(node.value, path)
+                    handled_all_ids.add(id(node))
+                for name in names:
+                    if name == "__all__":
+                        continue
+                    type_checking_names.discard(name)
+                    authored_names.add(name)
+                    if len(names) == 1 and isinstance(node.value, ast.Call):
+                        func_td = extract_functional_typed_dict(
+                            node.value, td_names, td_modules, required_names, not_required_names, annotated_names
+                        )
+                        if func_td is not None:
+                            bindings[name] = ("def", func_td)
+                            local_td_classes[name] = func_td
+                            continue
+                    if len(names) == 1:
+                        parsed_alias = parse_partial_expr(node.value, partial_names, functools_modules)
+                        if parsed_alias is not None:
+                            bindings[name] = ("alias", parsed_alias)
+                            continue
+                    bindings[name] = ("var", {"kind": "variable"})
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                name = node.target.id
+                if name == "__all__":
+                    if not top_level or node.value is None:
+                        raise ValueError(f"{path}: unsupported __all__ annotation")
+                    explicit_all = eval_string_seq(node.value, path)
+                    handled_all_ids.add(id(node))
+                else:
+                    authored_names.add(name)
+                    if node.value is not None:
+                        parsed_alias = parse_partial_expr(node.value, partial_names, functools_modules)
+                        if parsed_alias is not None:
+                            bindings[name] = ("alias", parsed_alias)
+                        else:
+                            bindings[name] = ("var", {"kind": "variable"})
+                    elif name not in bindings:
+                        bindings[name] = ("var", {"kind": "variable"})
+            elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name):
+                if node.target.id == "__all__":
+                    if not top_level or not isinstance(node.op, ast.Add) or explicit_all is None:
+                        raise ValueError(f"{path}: unsupported __all__ augmented assignment")
+                    explicit_all = explicit_all + eval_string_seq(node.value, path)
+                    handled_all_ids.add(id(node))
+            elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+                fn = node.value.func
+                if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id == "__all__":
+                    if not top_level or explicit_all is None:
+                        raise ValueError(f"{path}: unsupported __all__.{fn.attr}() mutation")
+                    call = node.value
+                    if fn.attr == "append" and len(call.args) == 1 and not call.keywords:
+                        arg = call.args[0]
+                        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                            explicit_all = explicit_all + [arg.value]
+                            handled_all_ids.add(id(node))
+                        else:
+                            raise ValueError(f"{path}: dynamic argument to __all__.append()")
+                    elif fn.attr == "extend" and len(call.args) == 1 and not call.keywords:
+                        explicit_all = explicit_all + eval_string_seq(call.args[0], path)
+                        handled_all_ids.add(id(node))
+                    elif fn.attr == "remove" and len(call.args) == 1 and not call.keywords:
+                        arg = call.args[0]
+                        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                            explicit_all = [x for x in explicit_all if x != arg.value]
+                            handled_all_ids.add(id(node))
+                        else:
+                            raise ValueError(f"{path}: dynamic argument to __all__.remove()")
+                    else:
+                        raise ValueError(f"{path}: unsupported mutation __all__.{fn.attr}()")
+            elif isinstance(node, ast.If):
+                cond = eval_static_bool(node.test, type_checking_names, td_modules)
+                if cond is True:
+                    process_statements(node.body, top_level=False)
+                elif cond is False:
+                    process_statements(node.orelse, top_level=False)
+                else:
+                    dynamic_mutated.update(collect_mutated_module_names(node.body))
+                    dynamic_mutated.update(collect_mutated_module_names(node.orelse))
+            elif isinstance(node, ast.While):
+                cond = eval_static_bool(node.test, type_checking_names, td_modules)
+                if cond is False:
+                    process_statements(node.orelse, top_level=False)
+                else:
+                    dynamic_mutated.update(collect_mutated_module_names(node.body))
+                    dynamic_mutated.update(collect_mutated_module_names(node.orelse))
+            elif isinstance(node, (ast.Try, ast.With, ast.AsyncWith, ast.For, ast.AsyncFor)) or (
+                hasattr(ast, "TryStar") and isinstance(node, ast.TryStar)
+            ) or (
+                hasattr(ast, "Match") and isinstance(node, ast.Match)
+            ):
+                dynamic_mutated.update(collect_mutated_module_names([node]))
 
+    process_statements(tree.body, top_level=True)
     check_unhandled_all_mutations(tree, path, handled_all_ids)
 
     return {
         "authored_names": authored_names,
         "bindings": bindings,
+        "dynamic_mutated": dynamic_mutated,
         "explicit_all": explicit_all,
         "path": str(path),
     }
@@ -728,7 +846,14 @@ def main():
         if not is_private:
             public_mods.add(mod_name)
 
+    def assert_not_dynamically_mutated(mod_name, sym_name):
+        if mod_name in parsed and sym_name in parsed[mod_name]["dynamic_mutated"]:
+            raise ValueError(
+                f"{parsed[mod_name]['path']}: unresolved dynamic control flow mutates or deletes public/referenced symbol {sym_name!r}"
+            )
+
     def resolve_class_raw(mod_name, sym_name, seen):
+        assert_not_dynamically_mutated(mod_name, sym_name)
         key = (mod_name, sym_name)
         if key in seen or mod_name not in parsed:
             return None
@@ -818,6 +943,7 @@ def main():
         return None
 
     def resolve_symbol(mod_name, sym_name, seen=None, strict=False):
+        assert_not_dynamically_mutated(mod_name, sym_name)
         if seen is None:
             seen = set()
         key = (mod_name, sym_name)
@@ -865,6 +991,9 @@ def main():
             for name in sorted(set(explicit_all)):
                 exports[name] = resolve_symbol(mod_name, name, strict=True)
         else:
+            for name in sorted(info["dynamic_mutated"]):
+                if not name.startswith("_"):
+                    assert_not_dynamically_mutated(mod_name, name)
             for name in sorted(info["authored_names"]):
                 if not name.startswith("_") and name in info["bindings"]:
                     exports[name] = resolve_symbol(mod_name, name, strict=False) or {"kind": "variable"}
@@ -1015,18 +1144,55 @@ function formatParamType(type, optional, checker) {
   return formatType(effective, checker);
 }
 
-function collectConditionTargets(target, activeCondition = "default", out = []) {
-  if (typeof target === "string") {
-    out.push({ condition: activeCondition, target });
-    return out;
+function validateExportTargetSyntax(subpath, target) {
+  if (typeof target !== "string" || !target.startsWith("./")) {
+    throw new Error(`Invalid package.json export target for "${subpath}": ${JSON.stringify(target)} must start with "./"`);
   }
-  if (!isPlainObject(target)) return out;
-  for (const [key, val] of Object.entries(target)) {
-    if (val === null) continue;
-    const cond = key === "types" || key === "import" || key === "require" || key === "default" ? key : activeCondition;
-    collectConditionTargets(val, cond, out);
+  if (target.includes("\\") || /(?:^|\/)\.\.(?:\/|$)/.test(target)) {
+    throw new Error(`Invalid package.json export target for "${subpath}": "${target}" contains disallowed path traversal`);
   }
-  return out;
+  const starCount = (target.match(/\*/g) ?? []).length;
+  if (starCount > 1) {
+    throw new Error(`Invalid package.json export target for "${subpath}": "${target}" contains multiple wildcards`);
+  }
+}
+
+function validateAllExportTargets(subpath, value) {
+  if (value === null) return;
+  if (typeof value === "string") {
+    validateExportTargetSyntax(subpath, value);
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) validateAllExportTargets(subpath, item);
+    return;
+  }
+  if (isPlainObject(value)) {
+    for (const v of Object.values(value)) validateAllExportTargets(subpath, v);
+    return;
+  }
+  throw new Error(`Invalid package.json export target type for "${subpath}"`);
+}
+
+function resolveExportConditionTree(value, activeConditions) {
+  if (value === null) return null;
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const resolved = resolveExportConditionTree(item, activeConditions);
+      if (resolved !== undefined) return resolved;
+    }
+    return undefined;
+  }
+  if (isPlainObject(value)) {
+    for (const [condKey, condVal] of Object.entries(value)) {
+      if (condKey === "default" || activeConditions.has(condKey)) {
+        const resolved = resolveExportConditionTree(condVal, activeConditions);
+        if (resolved !== undefined) return resolved;
+      }
+    }
+  }
+  return undefined;
 }
 
 function normalizeExportsMap(exportsField) {
@@ -1043,47 +1209,29 @@ function normalizeExportsMap(exportsField) {
 }
 
 function buildEmittedPathMaps(repoRoot, parsedConfig) {
-  const outDirRel = parsedConfig.options.outDir
-    ? relative(repoRoot, parsedConfig.options.outDir).replaceAll("\\", "/")
-    : "dist";
-  const rootDirRel = parsedConfig.options.rootDir
-    ? relative(repoRoot, parsedConfig.options.rootDir).replaceAll("\\", "/")
-    : "src";
-  const outPrefix = outDirRel ? `${outDirRel.replace(/\/+$/, "")}/` : "";
-  const rootAbs = rootDirRel ? resolve(repoRoot, rootDirRel) : resolve(repoRoot);
-  const emitsDeclaration = parsedConfig.options.declaration !== false;
-
   const jsMap = new Map();
   const dtsMap = new Map();
   const jsonMap = new Map();
 
+  // P1-6: Respect compiler noEmit strictly; emit nothing when noEmit is true.
+  if (parsedConfig.options.noEmit) {
+    return { dtsMap, jsMap, jsonMap };
+  }
+
+  const ignoreCase = !ts.sys.useCaseSensitiveFileNames;
   for (const fileName of parsedConfig.fileNames) {
-    const absPath = resolve(fileName);
-    const relFromRoot = relative(rootAbs, absPath).replaceAll("\\", "/");
-    if (relFromRoot.startsWith("../") || relFromRoot === "..") continue;
-
-    if (relFromRoot.endsWith(".json")) {
-      jsonMap.set(outPrefix + relFromRoot, absPath);
-      continue;
-    }
-    if (/\.(?:d\.ts|d\.mts|d\.cts)$/.test(relFromRoot)) continue;
-
-    if (relFromRoot.endsWith(".mts")) {
-      const stem = relFromRoot.slice(0, -4);
-      jsMap.set(`${outPrefix}${stem}.mjs`, absPath);
-      if (emitsDeclaration) dtsMap.set(`${outPrefix}${stem}.d.mts`, absPath);
-    } else if (relFromRoot.endsWith(".cts")) {
-      const stem = relFromRoot.slice(0, -4);
-      jsMap.set(`${outPrefix}${stem}.cjs`, absPath);
-      if (emitsDeclaration) dtsMap.set(`${outPrefix}${stem}.d.cts`, absPath);
-    } else if (relFromRoot.endsWith(".tsx")) {
-      const stem = relFromRoot.slice(0, -4);
-      jsMap.set(`${outPrefix}${stem}.js`, absPath);
-      if (emitsDeclaration) dtsMap.set(`${outPrefix}${stem}.d.ts`, absPath);
-    } else if (relFromRoot.endsWith(".ts")) {
-      const stem = relFromRoot.slice(0, -3);
-      jsMap.set(`${outPrefix}${stem}.js`, absPath);
-      if (emitsDeclaration) dtsMap.set(`${outPrefix}${stem}.d.ts`, absPath);
+    const absSource = resolve(fileName);
+    const outputs = ts.getOutputFileNames(parsedConfig, fileName, ignoreCase);
+    for (const outAbs of outputs) {
+      const relOut = relative(repoRoot, resolve(outAbs)).replaceAll("\\", "/");
+      if (relOut.startsWith("../") || relOut === "..") continue;
+      if (/\.(?:d\.ts|d\.mts|d\.cts)$/.test(relOut)) {
+        dtsMap.set(relOut, absSource);
+      } else if (/\.(?:js|mjs|cjs)$/.test(relOut)) {
+        jsMap.set(relOut, absSource);
+      } else if (relOut.endsWith(".json")) {
+        jsonMap.set(relOut, absSource);
+      }
     }
   }
 
@@ -1413,6 +1561,19 @@ function isPublicMemberSymbol(prop) {
   return true;
 }
 
+function isReadonlyPropertySymbol(prop) {
+  const checkFlags = prop.links?.checkFlags ?? prop.checkFlags ?? 0;
+  if (checkFlags & TS_CHECK_FLAG_READONLY) return true;
+  if ((prop.flags & ts.SymbolFlags.GetAccessor) && !(prop.flags & ts.SymbolFlags.SetAccessor)) {
+    return true;
+  }
+  const declarations = prop.getDeclarations() ?? [];
+  if (declarations.length > 0 && declarations.every(decl => Boolean(ts.getCombinedModifierFlags(decl) & ts.ModifierFlags.Readonly))) {
+    return true;
+  }
+  return false;
+}
+
 function isDefaultLibSymbol(prop) {
   const declarations = prop.getDeclarations() ?? [];
   if (declarations.length === 0) return false;
@@ -1422,7 +1583,18 @@ function isDefaultLibSymbol(prop) {
   });
 }
 
-function extractPropertyMap(type, checker, { skipDefaultLib = false, skipPrototype = false } = {}) {
+function extractIndexSignatures(type, checker) {
+  const infos = checker.getIndexInfosOfType(type) ?? [];
+  const entries = infos.map(info => ({
+    keyType: formatType(info.keyType, checker),
+    readonly: Boolean(info.isReadonly),
+    valueType: formatType(info.type, checker),
+  }));
+  entries.sort((a, b) => compareCodeUnit(a.keyType, b.keyType));
+  return entries;
+}
+
+function extractPropertyMap(type, checker, { skipDefaultLib = false, skipPrototype = false, seenTypes = new Set() } = {}) {
   const properties = {};
   for (const prop of checker.getPropertiesOfType(type)) {
     const name = prop.getName();
@@ -1431,18 +1603,38 @@ function extractPropertyMap(type, checker, { skipDefaultLib = false, skipPrototy
     if (skipDefaultLib && isDefaultLibSymbol(prop)) continue;
 
     const optional = Boolean(prop.flags & ts.SymbolFlags.Optional);
+    const readonly = isReadonlyPropertySymbol(prop);
     const rawType = checker.getTypeOfSymbol(prop);
     const effectiveType = optional ? checker.getNonNullableType(rawType) : rawType;
-    const callSigs = checker.getSignaturesOfType(effectiveType, ts.SignatureKind.Call);
+    const isAccessor = Boolean(prop.flags & ts.SymbolFlags.GetAccessor);
+    const callSigs = !isAccessor ? checker.getSignaturesOfType(effectiveType, ts.SignatureKind.Call) : [];
+    const constructSigs = !isAccessor ? checker.getSignaturesOfType(effectiveType, ts.SignatureKind.Construct) : [];
 
-    if (callSigs.length > 0 && !(prop.flags & ts.SymbolFlags.GetAccessor)) {
-      properties[name] = {
+    if (callSigs.length > 0 || constructSigs.length > 0) {
+      const entry = {
         optional,
-        signatures: extractCallSignatures(callSigs, checker),
+        readonly,
       };
+      if (callSigs.length > 0) entry.signatures = extractCallSignatures(callSigs, checker);
+      if (constructSigs.length > 0) entry.constructors = extractConstructorSignatures(constructSigs, checker);
+      // P1-2: Recursively capture properties & index signatures on callable properties!
+      if (!seenTypes.has(effectiveType)) {
+        const nextSeen = new Set(seenTypes);
+        nextSeen.add(effectiveType);
+        const nestedProps = extractPropertyMap(effectiveType, checker, {
+          seenTypes: nextSeen,
+          skipDefaultLib: true,
+          skipPrototype: true,
+        });
+        if (Object.keys(nestedProps).length > 0) entry.properties = nestedProps;
+        const nestedIdx = extractIndexSignatures(effectiveType, checker);
+        if (nestedIdx.length > 0) entry.indexSignatures = nestedIdx;
+      }
+      properties[name] = entry;
     } else {
       properties[name] = {
         optional,
+        readonly,
         type: formatParamType(rawType, optional, checker),
       };
     }
@@ -1461,21 +1653,30 @@ function extractMembersAndMethods(type, checker, { skipDefaultLib = false, skipP
     if (skipDefaultLib && isDefaultLibSymbol(prop)) continue;
 
     const optional = Boolean(prop.flags & ts.SymbolFlags.Optional);
+    const readonly = isReadonlyPropertySymbol(prop);
     const rawType = checker.getTypeOfSymbol(prop);
     const effectiveType = optional ? checker.getNonNullableType(rawType) : rawType;
-    const callSigs = checker.getSignaturesOfType(effectiveType, ts.SignatureKind.Call);
-    const isMethod =
-      Boolean(prop.flags & ts.SymbolFlags.Method) ||
-      (callSigs.length > 0 && !(prop.flags & ts.SymbolFlags.GetAccessor));
+    const isAccessor = Boolean(prop.flags & ts.SymbolFlags.GetAccessor);
+    const callSigs = !isAccessor ? checker.getSignaturesOfType(effectiveType, ts.SignatureKind.Call) : [];
+    const isMethod = Boolean(prop.flags & ts.SymbolFlags.Method) || callSigs.length > 0;
 
     if (isMethod && callSigs.length > 0) {
-      methods[name] = {
+      const entry = {
         optional,
+        readonly,
         signatures: extractCallSignatures(callSigs, checker),
       };
+      const nestedProps = extractPropertyMap(effectiveType, checker, {
+        seenTypes: new Set([effectiveType]),
+        skipDefaultLib: true,
+        skipPrototype: true,
+      });
+      if (Object.keys(nestedProps).length > 0) entry.properties = nestedProps;
+      methods[name] = entry;
     } else {
       properties[name] = {
         optional,
+        readonly,
         type: formatParamType(rawType, optional, checker),
       };
     }
@@ -1495,24 +1696,30 @@ function extractUnionVariants(type, checker) {
   for (const branch of branches) {
     if (branch.flags & ts.TypeFlags.Never) continue;
     let variant;
-    const callSigs = isPlainObjectLikeType(branch, checker)
-      ? checker.getSignaturesOfType(branch, ts.SignatureKind.Call)
-      : [];
-    const constructSigs = isPlainObjectLikeType(branch, checker)
-      ? checker.getSignaturesOfType(branch, ts.SignatureKind.Construct)
-      : [];
-    const props = isPlainObjectLikeType(branch, checker)
-      ? extractPropertyMap(branch, checker, { skipDefaultLib: callSigs.length > 0 || constructSigs.length > 0, skipPrototype: callSigs.length > 0 })
+    const isObj = isPlainObjectLikeType(branch, checker);
+    const callSigs = isObj ? checker.getSignaturesOfType(branch, ts.SignatureKind.Call) : [];
+    const constructSigs = isObj ? checker.getSignaturesOfType(branch, ts.SignatureKind.Construct) : [];
+    const props = isObj
+      ? extractPropertyMap(branch, checker, {
+          skipDefaultLib: callSigs.length > 0 || constructSigs.length > 0,
+          skipPrototype: callSigs.length > 0,
+        })
       : {};
+    const indexSignatures = isObj ? extractIndexSignatures(branch, checker) : [];
 
     if (callSigs.length > 0) {
       variant = {
         kind: "callable",
         signatures: extractCallSignatures(callSigs, checker),
         ...(Object.keys(props).length > 0 ? { properties: props } : {}),
+        ...(indexSignatures.length > 0 ? { indexSignatures } : {}),
       };
-    } else if (Object.keys(props).length > 0) {
-      variant = { kind: "object", properties: props };
+    } else if (Object.keys(props).length > 0 || indexSignatures.length > 0) {
+      variant = {
+        indexSignatures,
+        kind: "object",
+        properties: props,
+      };
     } else {
       variant = { kind: "type", type: formatType(branch, checker) };
     }
@@ -1550,37 +1757,76 @@ function isTypeOnlyDeclaration(decl) {
   return false;
 }
 
-function aliasChainHasRuntimeValue(symbol, checker, seen = new Set(), runtimeCache = new Map()) {
-  if (!symbol || seen.has(symbol)) return false;
-  seen.add(symbol);
+function hasAmbientModifierInChain(node) {
+  let cur = node;
+  while (cur && !ts.isSourceFile(cur)) {
+    if (ts.canHaveModifiers(cur) && (ts.getCombinedModifierFlags(cur) & ts.ModifierFlags.Ambient)) {
+      return true;
+    }
+    cur = cur.parent;
+  }
+  return false;
+}
 
+function moduleBlockHasRuntimeCode(body) {
+  if (!body) return false;
+  if (ts.isModuleDeclaration(body)) return moduleBlockHasRuntimeCode(body.body);
+  if (!ts.isModuleBlock(body)) return false;
+  for (const stmt of body.statements) {
+    if (ts.isInterfaceDeclaration(stmt) || ts.isTypeAliasDeclaration(stmt)) continue;
+    if (hasAmbientModifierInChain(stmt)) continue;
+    if (ts.isModuleDeclaration(stmt)) {
+      if (moduleBlockHasRuntimeCode(stmt.body)) return true;
+      continue;
+    }
+    if (ts.isImportDeclaration(stmt) || ts.isExportDeclaration(stmt)) continue;
+    return true;
+  }
+  return false;
+}
+
+function symbolEmitsRuntimeValue(sym) {
+  if (!(sym.flags & ts.SymbolFlags.Value)) return false;
+  const declarations = sym.getDeclarations() ?? [];
+  if (declarations.length === 0) return false;
+
+  for (const decl of declarations) {
+    if (ts.isInterfaceDeclaration(decl) || ts.isTypeAliasDeclaration(decl)) continue;
+    if (decl.getSourceFile().isDeclarationFile) continue;
+    if (hasAmbientModifierInChain(decl)) continue;
+    if (ts.isFunctionDeclaration(decl) && !decl.body) continue;
+    if (ts.isModuleDeclaration(decl) && !moduleBlockHasRuntimeCode(decl.body)) continue;
+    return true;
+  }
+  return false;
+}
+
+// P1-5, P2-G, P2-1: Cycle-safe per-(SourceFile, exportName) runtime export resolver.
+function symbolHasRuntimeValue(symbol, sourceFile, checker, visiting, memo) {
+  if (!symbol) return false;
   if (symbol.flags & ts.SymbolFlags.Alias) {
     const declarations = symbol.getDeclarations() ?? [];
     if (declarations.length > 0 && declarations.every(isTypeOnlyDeclaration)) {
       return false;
     }
-
-    // Check module re-export/import hops through intermediate SourceFiles (catches P2-G `export type *`).
-    let checkedModuleHop = false;
+    let checkedDirectHop = false;
     for (const decl of declarations) {
       if (isTypeOnlyDeclaration(decl)) continue;
       if (ts.isExportSpecifier(decl) && decl.parent?.parent?.moduleSpecifier) {
-        checkedModuleHop = true;
+        checkedDirectHop = true;
         const targetModSym = checker.getSymbolAtLocation(decl.parent.parent.moduleSpecifier);
         const targetDecl = targetModSym?.valueDeclaration;
         if (targetDecl && ts.isSourceFile(targetDecl)) {
           const importedName = decl.propertyName ? decl.propertyName.text : decl.name.text;
-          const targetValues = collectRuntimeValueExportNames(targetDecl, checker, new Set(), runtimeCache);
-          if (targetValues.has(importedName)) return true;
+          if (exportNameHasRuntimeValue(targetDecl, importedName, checker, visiting, memo)) return true;
         }
       } else if (ts.isImportSpecifier(decl) && decl.parent?.parent?.parent?.moduleSpecifier) {
-        checkedModuleHop = true;
+        checkedDirectHop = true;
         const targetModSym = checker.getSymbolAtLocation(decl.parent.parent.parent.moduleSpecifier);
         const targetDecl = targetModSym?.valueDeclaration;
         if (targetDecl && ts.isSourceFile(targetDecl)) {
           const importedName = decl.propertyName ? decl.propertyName.text : decl.name.text;
-          const targetValues = collectRuntimeValueExportNames(targetDecl, checker, new Set(), runtimeCache);
-          if (targetValues.has(importedName)) return true;
+          if (exportNameHasRuntimeValue(targetDecl, importedName, checker, visiting, memo)) return true;
         }
       } else if (ts.isNamespaceExport(decl) && decl.parent?.moduleSpecifier) {
         return true;
@@ -1588,51 +1834,54 @@ function aliasChainHasRuntimeValue(symbol, checker, seen = new Set(), runtimeCac
         return true;
       }
     }
-    if (checkedModuleHop) return false;
+    if (checkedDirectHop) return false;
 
     const next = checker.getImmediateAliasedSymbol?.(symbol) ?? checker.getAliasedSymbol(symbol);
     if (!next || next === symbol) return false;
-    return aliasChainHasRuntimeValue(next, checker, seen, runtimeCache);
+    return symbolHasRuntimeValue(next, sourceFile, checker, visiting, memo);
   }
 
-  return Boolean(symbol.flags & ts.SymbolFlags.Value);
+  return symbolEmitsRuntimeValue(symbol);
 }
 
-function collectRuntimeValueExportNames(sourceFile, checker, visited = new Set(), runtimeCache = new Map()) {
-  if (!sourceFile) return new Set();
-  if (runtimeCache.has(sourceFile.fileName)) return runtimeCache.get(sourceFile.fileName);
-  if (visited.has(sourceFile.fileName)) return new Set();
-  visited.add(sourceFile.fileName);
+function exportNameHasRuntimeValue(sourceFile, exportName, checker, visiting = new Set(), memo = new Map()) {
+  if (!sourceFile) return false;
+  const key = `${sourceFile.fileName}::${exportName}`;
+  if (memo.has(key)) return memo.get(key);
+  if (visiting.has(key)) return false;
 
-  const names = new Set();
+  visiting.add(key);
+  let result = false;
+
   const modSym = checker.getSymbolAtLocation(sourceFile);
-  if (modSym?.exports) {
-    modSym.exports.forEach((sym, rawKey) => {
-      const name = String(rawKey);
-      if (name === "__export") return;
-      if (aliasChainHasRuntimeValue(sym, checker, new Set(), runtimeCache)) {
-        names.add(name);
-      }
-    });
+  const directSym = modSym?.exports?.get(exportName);
+  if (directSym && symbolHasRuntimeValue(directSym, sourceFile, checker, visiting, memo)) {
+    result = true;
   }
 
-  for (const stmt of sourceFile.statements) {
-    if (!ts.isExportDeclaration(stmt) || stmt.exportClause || !stmt.moduleSpecifier) continue;
-    if (stmt.isTypeOnly) continue;
-    const targetModSym = checker.getSymbolAtLocation(stmt.moduleSpecifier);
-    const targetDecl = targetModSym?.valueDeclaration;
-    if (targetDecl && ts.isSourceFile(targetDecl)) {
-      for (const name of collectRuntimeValueExportNames(targetDecl, checker, visited, runtimeCache)) {
-        if (name !== "default") names.add(name);
+  if (!result && exportName !== "default") {
+    for (const stmt of sourceFile.statements) {
+      if (!ts.isExportDeclaration(stmt) || stmt.exportClause || !stmt.moduleSpecifier) continue;
+      if (stmt.isTypeOnly) continue;
+      const targetModSym = checker.getSymbolAtLocation(stmt.moduleSpecifier);
+      const targetDecl = targetModSym?.valueDeclaration;
+      if (targetDecl && ts.isSourceFile(targetDecl)) {
+        if (exportNameHasRuntimeValue(targetDecl, exportName, checker, visiting, memo)) {
+          result = true;
+          break;
+        }
       }
     }
   }
 
-  runtimeCache.set(sourceFile.fileName, names);
-  return names;
+  visiting.delete(key);
+  if (result || visiting.size === 0) {
+    memo.set(key, result);
+  }
+  return result;
 }
 
-function extractTsSymbol(exportSymbol, checker, hasValue, seenNamespaces = new Set(), runtimeCache = new Map()) {
+function extractTsSymbol(exportSymbol, checker, hasValue, seenNamespaces = new Set(), runtimeMemo = new Map()) {
   let sym = exportSymbol;
   if (sym.flags & ts.SymbolFlags.Alias) {
     sym = checker.getAliasedSymbol(sym);
@@ -1659,6 +1908,7 @@ function extractTsSymbol(exportSymbol, checker, hasValue, seenNamespaces = new S
     return {
       constructors,
       hasValue,
+      indexSignatures: extractIndexSignatures(instanceType, checker),
       isAbstract,
       kind: "class",
       methods,
@@ -1738,8 +1988,10 @@ function extractTsSymbol(exportSymbol, checker, hasValue, seenNamespaces = new S
         skipDefaultLib: constructSigs.length > 0,
         skipPrototype: constructSigs.length > 0,
       });
+      const indexSignatures = extractIndexSignatures(type, checker);
       if (Object.keys(properties).length > 0) entry.properties = properties;
       if (Object.keys(methods).length > 0) entry.methods = methods;
+      if (indexSignatures.length > 0) entry.indexSignatures = indexSignatures;
     }
     return entry;
   }
@@ -1749,16 +2001,14 @@ function extractTsSymbol(exportSymbol, checker, hasValue, seenNamespaces = new S
     if (!seenNamespaces.has(sym)) {
       seenNamespaces.add(sym);
       const decl = sym.valueDeclaration;
-      const nsRuntimeValues = decl && ts.isSourceFile(decl)
-        ? collectRuntimeValueExportNames(decl, checker, new Set(), runtimeCache)
-        : null;
+      const nsSourceFile = decl && ts.isSourceFile(decl) ? decl : null;
       for (const member of checker.getExportsOfModule(sym)) {
         const memberHasValue = hasValue && (
-          nsRuntimeValues
-            ? nsRuntimeValues.has(member.getName())
-            : aliasChainHasRuntimeValue(member, checker, new Set(), runtimeCache)
+          nsSourceFile
+            ? exportNameHasRuntimeValue(nsSourceFile, member.getName(), checker, new Set(), runtimeMemo)
+            : symbolHasRuntimeValue(member, null, checker, new Set(), runtimeMemo)
         );
-        exports[member.getName()] = extractTsSymbol(member, checker, memberHasValue, seenNamespaces, runtimeCache);
+        exports[member.getName()] = extractTsSymbol(member, checker, memberHasValue, seenNamespaces, runtimeMemo);
       }
       seenNamespaces.delete(sym);
     }
@@ -1775,6 +2025,7 @@ function extractTsSymbol(exportSymbol, checker, hasValue, seenNamespaces = new S
     const constructSigs = checker.getSignaturesOfType(type, ts.SignatureKind.Construct);
     const entry = {
       hasValue,
+      indexSignatures: extractIndexSignatures(type, checker),
       kind: "interface",
       properties: extractPropertyMap(type, checker),
       typeParams: extractTypeParamsFromSymbol(sym, checker),
@@ -1801,9 +2052,11 @@ function extractTsSymbol(exportSymbol, checker, hasValue, seenNamespaces = new S
 
     const callSigs = checker.getSignaturesOfType(type, ts.SignatureKind.Call);
     const constructSigs = checker.getSignaturesOfType(type, ts.SignatureKind.Construct);
-    const properties = isPlainObjectLikeType(type, checker)
+    const isObj = isPlainObjectLikeType(type, checker);
+    const properties = isObj
       ? extractPropertyMap(type, checker, { skipDefaultLib: callSigs.length > 0 || constructSigs.length > 0 })
       : {};
+    const indexSignatures = isObj ? extractIndexSignatures(type, checker) : [];
 
     const entry = {
       hasValue,
@@ -1811,16 +2064,159 @@ function extractTsSymbol(exportSymbol, checker, hasValue, seenNamespaces = new S
       typeParams,
     };
     const hasProps = Object.keys(properties).length > 0;
+    const hasIdx = indexSignatures.length > 0;
     if (hasProps) entry.properties = properties;
+    if (hasIdx) entry.indexSignatures = indexSignatures;
     if (callSigs.length > 0) entry.signatures = extractCallSignatures(callSigs, checker);
     if (constructSigs.length > 0) entry.constructors = extractConstructorSignatures(constructSigs, checker);
-    if (!hasProps && callSigs.length === 0 && constructSigs.length === 0) {
+    if (!hasProps && !hasIdx && callSigs.length === 0 && constructSigs.length === 0) {
       entry.type = formatType(type, checker, { inTypeAlias: true });
     }
     return entry;
   }
 
   return { hasValue, kind: "variable", type: "unknown" };
+}
+
+function collectReferencedPrivateTypes({
+  repoRoot,
+  rootDirAbs,
+  checker,
+  exportedSymbols,
+  publicExportedSymbolSet,
+  runtimeMemo,
+}) {
+  const referencedTypes = {};
+  const visitedTypes = new Set();
+  const visitedSymbols = new Set();
+
+  function isWorkspacePrivateTypeSymbol(sym) {
+    if (!sym) return false;
+    let resolved = sym;
+    if (resolved.flags & ts.SymbolFlags.Alias) {
+      resolved = checker.getAliasedSymbol(resolved);
+    }
+    if (!resolved || publicExportedSymbolSet.has(resolved)) return false;
+    const name = resolved.getName();
+    if (!name || name.startsWith("__") || name === "default") return false;
+    if (!(resolved.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Class | ts.SymbolFlags.Enum))) {
+      return false;
+    }
+    const decls = resolved.getDeclarations() ?? [];
+    for (const decl of decls) {
+      const sf = decl.getSourceFile();
+      if (sf.isDeclarationFile) continue;
+      const absFile = resolve(sf.fileName);
+      const relFromSrc = relative(rootDirAbs, absFile).replaceAll("\\", "/");
+      if (!relFromSrc.startsWith("../") && relFromSrc !== ".." && !absFile.includes("node_modules")) {
+        return { declFile: absFile, symbol: resolved };
+      }
+    }
+    return false;
+  }
+
+  function walkSymbolTypeParamConstraints(sym) {
+    for (const decl of sym.getDeclarations() ?? []) {
+      if (
+        (ts.isClassLike(decl) || ts.isInterfaceDeclaration(decl) || ts.isTypeAliasDeclaration(decl)) &&
+        decl.typeParameters
+      ) {
+        for (const tpDecl of decl.typeParameters) {
+          if (tpDecl.constraint) {
+            walkType(checker.getTypeFromTypeNode(tpDecl.constraint));
+          }
+        }
+      }
+    }
+  }
+
+  function registerSymbol(sym) {
+    const info = isWorkspacePrivateTypeSymbol(sym);
+    if (!info) return;
+    if (visitedSymbols.has(info.symbol)) return;
+    visitedSymbols.add(info.symbol);
+
+    const relFile = relative(repoRoot, info.declFile).replaceAll("\\", "/");
+    const refKey = `${relFile}#${info.symbol.getName()}`;
+    referencedTypes[refKey] = extractTsSymbol(info.symbol, checker, false, new Set(), runtimeMemo);
+
+    walkSymbolTypeParamConstraints(info.symbol);
+    const declaredType = checker.getDeclaredTypeOfSymbol(info.symbol);
+    walkType(declaredType);
+  }
+
+  function walkSignature(sig) {
+    for (const param of sig.getParameters()) {
+      walkType(checker.getTypeOfSymbol(param));
+    }
+    walkType(sig.getReturnType());
+    const pred = checker.getTypePredicateOfSignature(sig);
+    if (pred?.type) walkType(pred.type);
+    for (const tp of sig.getTypeParameters() ?? []) {
+      const constraint = checker.getBaseConstraintOfType(tp);
+      if (constraint) walkType(constraint);
+    }
+  }
+
+  function walkType(type) {
+    if (!type || visitedTypes.has(type)) return;
+    visitedTypes.add(type);
+
+    if (type.aliasSymbol) registerSymbol(type.aliasSymbol);
+    const sym = type.getSymbol();
+    if (sym) registerSymbol(sym);
+
+    if (type.aliasTypeArguments) {
+      for (const arg of type.aliasTypeArguments) walkType(arg);
+    }
+    if (type.isUnion() || type.isIntersection()) {
+      for (const member of type.types) walkType(member);
+      return;
+    }
+
+    if (type.flags & ts.TypeFlags.TypeParameter) {
+      const constraint = checker.getBaseConstraintOfType(type);
+      if (constraint) walkType(constraint);
+      return;
+    }
+
+    if (checker.isArrayType(type) || checker.isTupleType(type)) {
+      for (const arg of checker.getTypeArguments(type)) walkType(arg);
+      return;
+    }
+
+    if (type.flags & ts.TypeFlags.Object) {
+      if (sym && BUILTIN_OBJECT_NAMES.has(sym.getName())) {
+        for (const arg of checker.getTypeArguments(type)) walkType(arg);
+        return;
+      }
+      if (type.target) {
+        for (const arg of checker.getTypeArguments(type)) walkType(arg);
+      }
+      for (const base of type.getBaseTypes?.() ?? []) walkType(base);
+      for (const sig of checker.getSignaturesOfType(type, ts.SignatureKind.Call)) walkSignature(sig);
+      for (const sig of checker.getSignaturesOfType(type, ts.SignatureKind.Construct)) walkSignature(sig);
+      for (const idx of checker.getIndexInfosOfType(type) ?? []) walkType(idx.type);
+      for (const prop of checker.getPropertiesOfType(type)) {
+        if (!isPublicMemberSymbol(prop) || isDefaultLibSymbol(prop)) continue;
+        walkType(checker.getTypeOfSymbol(prop));
+      }
+    }
+  }
+
+  for (const expSym of exportedSymbols) {
+    let sym = expSym;
+    if (sym.flags & ts.SymbolFlags.Alias) sym = checker.getAliasedSymbol(sym);
+    walkSymbolTypeParamConstraints(sym);
+    if (sym.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Class)) {
+      walkType(checker.getDeclaredTypeOfSymbol(sym));
+    }
+    if (sym.flags & ts.SymbolFlags.Value) {
+      walkType(checker.getTypeOfSymbol(sym));
+    }
+  }
+
+  return sortKeysDeep(referencedTypes);
 }
 
 export function extractTsApiSurface(repoRoot = process.cwd()) {
@@ -1843,103 +2239,164 @@ export function extractTsApiSurface(repoRoot = process.cwd()) {
   if (readConfig.error) {
     throw new Error(ts.flattenDiagnosticMessageText(readConfig.error.messageText, "\n"));
   }
-  const parsedConfig = ts.parseJsonConfigFileContent(readConfig.config, ts.sys, dirname(tsconfigPath));
+  const parsedConfig = ts.parseJsonConfigFileContent(
+    readConfig.config,
+    ts.sys,
+    dirname(tsconfigPath),
+    undefined,
+    tsconfigPath,
+  );
   if (parsedConfig.errors.length > 0) {
     throw new Error(
       parsedConfig.errors.map(err => ts.flattenDiagnosticMessageText(err.messageText, "\n")).join("\n"),
     );
   }
 
+  const rootDirAbs = parsedConfig.options.rootDir
+    ? resolve(parsedConfig.options.rootDir)
+    : resolve(root, "src");
+  const outDirRel = parsedConfig.options.outDir
+    ? relative(root, resolve(parsedConfig.options.outDir)).replaceAll("\\", "/").replace(/\/$/, "")
+    : null;
+
   const { dtsMap, jsMap, jsonMap } = buildEmittedPathMaps(root, parsedConfig);
   const subpathEntries = [];
+  const jsonExports = {};
 
   for (const subpath of Object.keys(exportsMap).sort(compareCodeUnit)) {
     const rawTarget = exportsMap[subpath];
     if (rawTarget === null) continue;
-    const condTargets = collectConditionTargets(rawTarget);
-    if (condTargets.length === 0) {
-      throw new Error(`Export subpath "${subpath}" has no resolvable entry target`);
+
+    // P1-7: Validate syntax of every string leaf BEFORE path resolution.
+    validateAllExportTargets(subpath, rawTarget);
+
+    // P1-7: Evaluate exact Node ESM, Node CJS, and Node types condition trees preserving ancestry & null blockers.
+    const nodeImportTarget = resolveExportConditionTree(rawTarget, NODE_IMPORT_CONDITIONS);
+    const nodeRequireTarget = resolveExportConditionTree(rawTarget, NODE_REQUIRE_CONDITIONS);
+    const nodeTypesTarget = resolveExportConditionTree(rawTarget, NODE_TYPES_CONDITIONS);
+
+    const effectiveRuntimeTarget = typeof nodeImportTarget === "string"
+      ? nodeImportTarget
+      : (typeof nodeRequireTarget === "string" ? nodeRequireTarget : null);
+    const effectiveTypesTarget = typeof nodeTypesTarget === "string" &&
+      /\.(?:d\.ts|d\.mts|d\.cts)$/.test(nodeTypesTarget)
+      ? nodeTypesTarget
+      : null;
+
+    if (!effectiveRuntimeTarget && !effectiveTypesTarget) {
+      // Only non-Node conditions (e.g. browser-only) or null-blocked — still check if it's a JSON export or fail if TS types vanished.
+      throw new Error(`Export subpath "${subpath}" has no reachable Node runtime or TypeScript declaration target`);
     }
 
+    // Handle pure JSON / wildcard JSON subpaths (P1-8)
+    if (effectiveRuntimeTarget && effectiveRuntimeTarget.endsWith(".json") && !effectiveTypesTarget) {
+      const normalized = effectiveRuntimeTarget.replace(/^\.\//, "");
+      let matchedFiles;
+      if (normalized.includes("*")) {
+        matchedFiles = [...jsonMap.keys()].filter(candidate => wildcardMatches(normalized, candidate)).sort(compareCodeUnit);
+        if (matchedFiles.length === 0) {
+          throw new Error(
+            `Wildcard JSON export subpath "${subpath}" -> "${effectiveRuntimeTarget}" matches no emitted JSON files in ${tsconfigPath}`,
+          );
+        }
+      } else {
+        const existsEmitted = jsonMap.has(normalized);
+        const insideOutDir = Boolean(outDirRel && (normalized === outDirRel || normalized.startsWith(`${outDirRel}/`)));
+        const existsDirect = !insideOutDir && existsSync(resolve(root, normalized));
+        if (!existsEmitted && !existsDirect) {
+          throw new Error(
+            `JSON export subpath "${subpath}" -> "${effectiveRuntimeTarget}" does not exist in emitted outputs or repository`,
+          );
+        }
+        matchedFiles = [normalized];
+      }
+      jsonExports[subpath] = {
+        files: matchedFiles,
+        target: effectiveRuntimeTarget,
+      };
+      continue;
+    }
+
+    if (effectiveRuntimeTarget && /\.(?:css|svg|png|wasm|txt|md)$/i.test(effectiveRuntimeTarget) && !effectiveTypesTarget) {
+      continue;
+    }
+
+    // Validate JS runtime target and DTS declaration target independently against exact emitted outputs (P1-6)
     let tsSource = null;
     let hasRuntime = false;
     let hasTypes = false;
-    let sawJsonRuntime = false;
-    const conditions = new Set();
-    let onlyJsonOrAsset = true;
+    const conditions = [];
 
-    for (const { condition, target } of condTargets) {
-      const normalized = target.replace(/^\.\//, "");
-      if (/\.(?:css|svg|png|wasm|txt|md)$/i.test(normalized)) {
-        continue;
+    if (effectiveTypesTarget) {
+      const normDts = effectiveTypesTarget.replace(/^\.\//, "");
+      if (normDts.includes("*")) {
+        throw new Error(`Cannot statically resolve wildcard TypeScript declaration subpath "${subpath}" -> "${effectiveTypesTarget}"`);
       }
-
-      if (normalized.endsWith(".json")) {
-        if (normalized.includes("*")) {
-          const matched = [...jsonMap.keys()].some(candidate => wildcardMatches(normalized, candidate));
-          if (!matched) {
-            throw new Error(
-              `Wildcard JSON export subpath "${subpath}" (${condition}) -> "${target}" matches no JSON source files in ${tsconfigPath}`,
-            );
-          }
-        } else {
-          const existsEmitted = jsonMap.has(normalized);
-          const existsDirect = existsSync(resolve(root, normalized));
-          if (!existsEmitted && !existsDirect) {
-            throw new Error(
-              `JSON export subpath "${subpath}" (${condition}) -> "${target}" does not exist in emitted build outputs or repository`,
-            );
-          }
-          if (condition !== "types") {
-            sawJsonRuntime = true;
-          }
-        }
-        continue;
+      const dtsSource = dtsMap.get(normDts);
+      if (!dtsSource) {
+        throw new Error(
+          `Export subpath "${subpath}" (types) -> "${effectiveTypesTarget}" does not match any declaration file emitted by ${tsconfigPath}`,
+        );
       }
+      tsSource = dtsSource;
+      hasTypes = true;
+      conditions.push("types");
+    }
 
-      onlyJsonOrAsset = false;
-      if (normalized.includes("*")) {
-        throw new Error(`Cannot statically resolve wildcard TypeScript export subpath "${subpath}" (${condition}) -> "${target}"`);
-      }
-
-      if (condition === "types") {
-        const resolvedSource = dtsMap.get(normalized);
-        if (!resolvedSource) {
-          throw new Error(
-            `Export subpath "${subpath}" (types) -> "${target}" does not match any declaration file emitted by ${tsconfigPath}`,
-          );
+    if (typeof nodeImportTarget === "string") {
+      const normJs = nodeImportTarget.replace(/^\.\//, "");
+      if (normJs.endsWith(".json")) {
+        const existsEmitted = jsonMap.has(normJs);
+        const existsDirect = existsSync(resolve(root, normJs));
+        if (!existsEmitted && !existsDirect) {
+          throw new Error(`JSON export subpath "${subpath}" (import) -> "${nodeImportTarget}" does not exist`);
         }
-        if (tsSource && tsSource !== resolvedSource) {
-          throw new Error(`Export subpath "${subpath}" has mismatched targets (${tsSource} vs ${resolvedSource})`);
+        if (tsSource) {
+          throw new Error(`Export subpath "${subpath}" mixes TypeScript declaration target (${tsSource}) with JSON runtime target`);
         }
-        tsSource = resolvedSource;
-        hasTypes = true;
-        conditions.add("types");
       } else {
-        const resolvedSource = jsMap.get(normalized);
-        if (!resolvedSource) {
+        if (normJs.includes("*")) {
+          throw new Error(`Cannot statically resolve wildcard TypeScript export subpath "${subpath}" -> "${nodeImportTarget}"`);
+        }
+        const jsSource = jsMap.get(normJs);
+        if (!jsSource) {
           throw new Error(
-            `Export subpath "${subpath}" (${condition}) -> "${target}" does not match any JavaScript file emitted by ${tsconfigPath}`,
+            `Export subpath "${subpath}" (import) -> "${nodeImportTarget}" does not match any JavaScript file emitted by ${tsconfigPath}`,
           );
         }
-        if (tsSource && tsSource !== resolvedSource) {
-          throw new Error(`Export subpath "${subpath}" has mismatched targets (${tsSource} vs ${resolvedSource})`);
+        if (tsSource && tsSource !== jsSource) {
+          throw new Error(`Export subpath "${subpath}" has mismatched targets (${tsSource} vs ${jsSource})`);
         }
-        tsSource = resolvedSource;
+        tsSource = jsSource;
         hasRuntime = true;
-        conditions.add(condition);
+        conditions.push("import");
       }
     }
 
-    if (onlyJsonOrAsset) continue;
-    if (sawJsonRuntime && tsSource) {
-      throw new Error(`Export subpath "${subpath}" mixes TypeScript declaration target (${tsSource}) with JSON runtime target`);
+    if (typeof nodeRequireTarget === "string" && nodeRequireTarget !== nodeImportTarget) {
+      const normCjs = nodeRequireTarget.replace(/^\.\//, "");
+      if (!normCjs.endsWith(".json")) {
+        const cjsSource = jsMap.get(normCjs);
+        if (!cjsSource) {
+          throw new Error(
+            `Export subpath "${subpath}" (require) -> "${nodeRequireTarget}" does not match any JavaScript file emitted by ${tsconfigPath}`,
+          );
+        }
+        if (tsSource && tsSource !== cjsSource) {
+          throw new Error(`Export subpath "${subpath}" has mismatched targets (${tsSource} vs ${cjsSource})`);
+        }
+        tsSource = cjsSource;
+        hasRuntime = true;
+        conditions.push("require");
+      }
     }
+
     if (!tsSource) {
       throw new Error(`Export subpath "${subpath}" resolved to no TypeScript source file`);
     }
+
     subpathEntries.push({
-      conditions: [...conditions].sort(compareCodeUnit),
+      conditions: [...new Set(conditions)].sort(compareCodeUnit),
       hasRuntime,
       hasTypes,
       sourcePath: tsSource,
@@ -1953,21 +2410,27 @@ export function extractTsApiSurface(repoRoot = process.cwd()) {
     skipLibCheck: true,
   });
   const checker = program.getTypeChecker();
-  const runtimeCache = new Map();
+  const runtimeMemo = new Map();
 
   const subpaths = {};
+  const allExportedSymbols = [];
+  const publicExportedSymbolSet = new Set();
+
   for (const { subpath, sourcePath, conditions, hasRuntime, hasTypes } of subpathEntries) {
     const sourceFile = program.getSourceFile(sourcePath);
     if (!sourceFile) {
       throw new Error(`TypeScript program did not load source file ${sourcePath} for export subpath "${subpath}"`);
     }
     const moduleSymbol = checker.getSymbolAtLocation(sourceFile);
-    const runtimeValues = collectRuntimeValueExportNames(sourceFile, checker, new Set(), runtimeCache);
     const exports = {};
     if (moduleSymbol) {
       for (const exp of checker.getExportsOfModule(moduleSymbol)) {
         const exportName = exp.getName();
-        exports[exportName] = extractTsSymbol(exp, checker, runtimeValues.has(exportName), new Set(), runtimeCache);
+        allExportedSymbols.push(exp);
+        const resolved = (exp.flags & ts.SymbolFlags.Alias) ? checker.getAliasedSymbol(exp) : exp;
+        if (resolved) publicExportedSymbolSet.add(resolved);
+        const hasValue = exportNameHasRuntimeValue(sourceFile, exportName, checker, new Set(), runtimeMemo);
+        exports[exportName] = extractTsSymbol(exp, checker, hasValue, new Set(), runtimeMemo);
       }
     }
     subpaths[subpath] = {
@@ -1978,7 +2441,20 @@ export function extractTsApiSurface(repoRoot = process.cwd()) {
     };
   }
 
-  return { subpaths: sortKeysDeep(subpaths) };
+  const referencedTypes = collectReferencedPrivateTypes({
+    checker,
+    exportedSymbols: allExportedSymbols,
+    publicExportedSymbolSet,
+    repoRoot: root,
+    rootDirAbs,
+    runtimeMemo,
+  });
+
+  return {
+    jsonExports: sortKeysDeep(jsonExports),
+    referencedTypes,
+    subpaths: sortKeysDeep(subpaths),
+  };
 }
 
 export function extractPythonApiSurface(repoRoot = process.cwd()) {
@@ -2044,6 +2520,18 @@ function validateTsTypePredicate(pred, ctx) {
   }
 }
 
+function validateTsIndexSignatures(indices, ctx) {
+  assertValid(Array.isArray(indices), `${ctx}.indexSignatures must be an array`);
+  for (let i = 0; i < indices.length; i += 1) {
+    const idx = indices[i];
+    const iCtx = `${ctx}.indexSignatures[${i}]`;
+    assertValid(isPlainObject(idx), `${iCtx} must be an object`);
+    assertValid(typeof idx.keyType === "string" && idx.keyType.length > 0, `${iCtx}.keyType must be non-empty string`);
+    assertValid(typeof idx.valueType === "string" && idx.valueType.length > 0, `${iCtx}.valueType must be non-empty string`);
+    assertValid(typeof idx.readonly === "boolean", `${iCtx}.readonly must be boolean`);
+  }
+}
+
 function validateTsCallSignature(sig, ctx) {
   assertValid(isPlainObject(sig), `${ctx} must be an object`);
   assertValid(ASYNC_MODES.has(sig.asyncMode), `${ctx}.asyncMode must be sync|async|mixed`);
@@ -2084,15 +2572,27 @@ function validateTsPropertyMap(props, ctx) {
     const pCtx = `${ctx}.${name}`;
     assertValid(isPlainObject(prop), `${pCtx} must be an object`);
     assertValid(typeof prop.optional === "boolean", `${pCtx}.optional must be boolean`);
+    assertValid(typeof prop.readonly === "boolean", `${pCtx}.readonly must be boolean`);
     const hasSigs = Object.hasOwn(prop, "signatures");
+    const hasCtors = Object.hasOwn(prop, "constructors");
     const hasType = Object.hasOwn(prop, "type");
-    assertValid(hasSigs || hasType, `${pCtx} must declare either type or signatures`);
+    assertValid(hasSigs || hasCtors || hasType, `${pCtx} must declare type, signatures, or constructors`);
     if (hasSigs) {
       assertValid(Array.isArray(prop.signatures) && prop.signatures.length > 0, `${pCtx}.signatures must be non-empty array`);
       prop.signatures.forEach((sig, i) => validateTsCallSignature(sig, `${pCtx}.signatures[${i}]`));
     }
+    if (hasCtors) {
+      assertValid(Array.isArray(prop.constructors) && prop.constructors.length > 0, `${pCtx}.constructors must be non-empty array`);
+      prop.constructors.forEach((sig, i) => validateTsConstructorSignature(sig, `${pCtx}.constructors[${i}]`));
+    }
     if (hasType) {
       assertValid(typeof prop.type === "string" && prop.type.length > 0, `${pCtx}.type must be non-empty string`);
+    }
+    if (Object.hasOwn(prop, "properties")) {
+      validateTsPropertyMap(prop.properties, `${pCtx}.properties`);
+    }
+    if (Object.hasOwn(prop, "indexSignatures")) {
+      validateTsIndexSignatures(prop.indexSignatures, pCtx);
     }
   }
 }
@@ -2103,8 +2603,12 @@ function validateTsMethodMap(methods, ctx) {
     const mCtx = `${ctx}.${name}`;
     assertValid(isPlainObject(method), `${mCtx} must be an object`);
     assertValid(typeof method.optional === "boolean", `${mCtx}.optional must be boolean`);
+    assertValid(typeof method.readonly === "boolean", `${mCtx}.readonly must be boolean`);
     assertValid(Array.isArray(method.signatures) && method.signatures.length > 0, `${mCtx}.signatures must be non-empty array`);
     method.signatures.forEach((sig, i) => validateTsCallSignature(sig, `${mCtx}.signatures[${i}]`));
+    if (Object.hasOwn(method, "properties")) {
+      validateTsPropertyMap(method.properties, `${mCtx}.properties`);
+    }
   }
 }
 
@@ -2125,6 +2629,7 @@ function validateTsSymbol(sym, ctx) {
       assertValid(Array.isArray(sym.constructors), `${ctx}.constructors must be an array`);
       sym.constructors.forEach((sig, i) => validateTsConstructorSignature(sig, `${ctx}.constructors[${i}]`));
       validateTsTypeParams(sym.typeParams, ctx);
+      validateTsIndexSignatures(sym.indexSignatures, ctx);
       validateTsPropertyMap(sym.properties, `${ctx}.properties`);
       validateTsMethodMap(sym.methods, `${ctx}.methods`);
       validateTsPropertyMap(sym.staticProperties, `${ctx}.staticProperties`);
@@ -2132,6 +2637,7 @@ function validateTsSymbol(sym, ctx) {
       break;
     case "interface":
       validateTsTypeParams(sym.typeParams, ctx);
+      validateTsIndexSignatures(sym.indexSignatures, ctx);
       validateTsPropertyMap(sym.properties, `${ctx}.properties`);
       if (Object.hasOwn(sym, "signatures")) {
         assertValid(Array.isArray(sym.signatures) && sym.signatures.length > 0, `${ctx}.signatures must be non-empty array`);
@@ -2149,10 +2655,14 @@ function validateTsSymbol(sym, ctx) {
       validateTsTypeParams(sym.typeParams, ctx);
       const hasUnion = Object.hasOwn(sym, "union");
       const hasProps = Object.hasOwn(sym, "properties");
+      const hasIdx = Object.hasOwn(sym, "indexSignatures");
       const hasSigs = Object.hasOwn(sym, "signatures");
       const hasCtors = Object.hasOwn(sym, "constructors");
       const hasType = Object.hasOwn(sym, "type");
-      assertValid(hasUnion || hasProps || hasSigs || hasCtors || hasType, `${ctx} must declare union, properties, signatures, constructors, or type`);
+      assertValid(
+        hasUnion || hasProps || hasIdx || hasSigs || hasCtors || hasType,
+        `${ctx} must declare union, properties, indexSignatures, signatures, constructors, or type`,
+      );
 
       if (hasUnion) {
         assertValid(Array.isArray(sym.union) && sym.union.length > 0, `${ctx}.union must be non-empty array`);
@@ -2161,10 +2671,12 @@ function validateTsSymbol(sym, ctx) {
           assertValid(isPlainObject(variant), `${vCtx} must be an object`);
           if (variant.kind === "object") {
             validateTsPropertyMap(variant.properties, `${vCtx}.properties`);
+            validateTsIndexSignatures(variant.indexSignatures, vCtx);
           } else if (variant.kind === "callable") {
             assertValid(Array.isArray(variant.signatures) && variant.signatures.length > 0, `${vCtx}.signatures must be non-empty array`);
             variant.signatures.forEach((sig, j) => validateTsCallSignature(sig, `${vCtx}.signatures[${j}]`));
             if (Object.hasOwn(variant, "properties")) validateTsPropertyMap(variant.properties, `${vCtx}.properties`);
+            if (Object.hasOwn(variant, "indexSignatures")) validateTsIndexSignatures(variant.indexSignatures, vCtx);
           } else if (variant.kind === "type") {
             assertValid(typeof variant.type === "string" && variant.type.length > 0, `${vCtx}.type must be non-empty string`);
           } else {
@@ -2175,6 +2687,10 @@ function validateTsSymbol(sym, ctx) {
       if (hasProps) {
         validateTsPropertyMap(sym.properties, `${ctx}.properties`);
         assertValid(Object.keys(sym.properties).length > 0, `${ctx}.properties must be non-empty on type alias`);
+      }
+      if (hasIdx) {
+        validateTsIndexSignatures(sym.indexSignatures, ctx);
+        assertValid(sym.indexSignatures.length > 0, `${ctx}.indexSignatures must be non-empty when present on type alias`);
       }
       if (hasSigs) {
         assertValid(Array.isArray(sym.signatures) && sym.signatures.length > 0, `${ctx}.signatures must be non-empty array`);
@@ -2197,6 +2713,7 @@ function validateTsSymbol(sym, ctx) {
       }
       if (Object.hasOwn(sym, "properties")) validateTsPropertyMap(sym.properties, `${ctx}.properties`);
       if (Object.hasOwn(sym, "methods")) validateTsMethodMap(sym.methods, `${ctx}.methods`);
+      if (Object.hasOwn(sym, "indexSignatures")) validateTsIndexSignatures(sym.indexSignatures, ctx);
       break;
     case "namespace":
       assertValid(isPlainObject(sym.exports), `${ctx}.exports must be an object`);
@@ -2280,14 +2797,17 @@ export function validateApiSurface(surface, label = "surface", { allowEmpty = fa
   assertValid(isPlainObject(surface), `${label} must be a JSON object`);
   assertValid(surface.schemaVersion === SCHEMA_VERSION, `${label}.schemaVersion must be ${SCHEMA_VERSION}`);
   assertValid(isPlainObject(surface.typescript) && isPlainObject(surface.typescript.subpaths), `${label}.typescript.subpaths must be an object`);
+  assertValid(isPlainObject(surface.typescript.jsonExports), `${label}.typescript.jsonExports must be an object`);
+  assertValid(isPlainObject(surface.typescript.referencedTypes), `${label}.typescript.referencedTypes must be an object`);
   assertValid(isPlainObject(surface.python) && isPlainObject(surface.python.modules), `${label}.python.modules must be an object`);
 
   const tsSubpathEntries = Object.entries(surface.typescript.subpaths);
+  const tsJsonEntries = Object.entries(surface.typescript.jsonExports);
   const pyModuleEntries = Object.entries(surface.python.modules);
   if (!allowEmpty) {
     assertValid(
-      tsSubpathEntries.length > 0 || pyModuleEntries.length > 0,
-      `${label} must declare at least one TypeScript subpath or Python module`,
+      tsSubpathEntries.length > 0 || tsJsonEntries.length > 0 || pyModuleEntries.length > 0,
+      `${label} must declare at least one TypeScript subpath, JSON export, or Python module`,
     );
   }
 
@@ -2300,6 +2820,17 @@ export function validateApiSurface(surface, label = "surface", { allowEmpty = fa
     for (const [name, sym] of Object.entries(entry.exports)) {
       validateTsSymbol(sym, `${spCtx}.exports.${name}`);
     }
+  }
+
+  for (const [subpath, entry] of tsJsonEntries) {
+    const jCtx = `${label}.typescript.jsonExports[${subpath}]`;
+    assertValid(isPlainObject(entry), `${jCtx} must be an object`);
+    assertValid(typeof entry.target === "string" && entry.target.startsWith("./"), `${jCtx}.target must start with "./"`);
+    assertValid(Array.isArray(entry.files) && entry.files.length > 0 && entry.files.every(f => typeof f === "string" && f.length > 0), `${jCtx}.files must be non-empty string[]`);
+  }
+
+  for (const [refKey, sym] of Object.entries(surface.typescript.referencedTypes)) {
+    validateTsSymbol(sym, `${label}.typescript.referencedTypes[${refKey}]`);
   }
 
   for (const [modName, entry] of pyModuleEntries) {
@@ -2350,12 +2881,11 @@ function parseInlineObjectType(typeStr) {
   for (const rawEntry of entries) {
     const entry = rawEntry.trim();
     if (!entry) continue;
-    const withoutReadonly = entry.startsWith("readonly ") ? entry.slice(9).trim() : entry;
-    // Bail on index signatures, call signatures, or method shorthand
+    const isReadonly = entry.startsWith("readonly ");
+    const withoutReadonly = isReadonly ? entry.slice(9).trim() : entry;
     if (withoutReadonly.startsWith("[") || withoutReadonly.startsWith("(") || withoutReadonly.startsWith("<")) {
       return null;
     }
-    // Find first top-level colon
     let colonIdx = -1;
     let quote = null;
     for (let i = 0; i < withoutReadonly.length; i += 1) {
@@ -2384,7 +2914,7 @@ function parseInlineObjectType(typeStr) {
       : rawKey;
     const propType = withoutReadonly.slice(colonIdx + 1).trim();
     if (!key || !propType) return null;
-    props[key] = { optional, type: propType };
+    props[key] = { optional, readonly: isReadonly, type: propType };
   }
   return props;
 }
@@ -2490,6 +3020,7 @@ function isReturnTypeCompatible(baseType, curType) {
       if (!Object.hasOwn(curObj, k)) return false;
       const cProp = curObj[k];
       if (!bProp.optional && cProp.optional) return false;
+      if (!bProp.readonly && cProp.readonly) return false;
       if (!isReturnTypeCompatible(bProp.type, cProp.type)) return false;
     }
     return true;
@@ -2638,7 +3169,6 @@ function compareTsSignatures(ref, baseSigs, curSigs, breaking, additive, { check
   const curList = Array.isArray(curSigs) ? curSigs : [];
   let hadBreaking = false;
 
-  // Map each current signature to its earliest exact/compatible baseline index (for inversion detection).
   const curToBaseIndex = curList.map(curSig => {
     const exactIdx = baseList.findIndex(baseSig => sameTsSignatureShape(baseSig, curSig, checkAsync));
     if (exactIdx !== -1) return exactIdx;
@@ -2654,7 +3184,6 @@ function compareTsSignatures(ref, baseSigs, curSigs, breaking, additive, { check
       continue;
     }
 
-    // Check whether any earlier overload k < matchIdx shadows baseSig with a weaker/incompatible contract.
     for (let k = 0; k < matchIdx; k += 1) {
       const earlierCur = curList[k];
       if (isTsSignatureCompatible(baseSig, earlierCur, checkAsync)) continue;
@@ -2696,6 +3225,33 @@ function compareTsTypeParams(ref, baseTypeParams, curTypeParams, breaking, addit
   }
 }
 
+function compareTsIndexSignatures(ref, baseIndices, curIndices, breaking, additive) {
+  const baseMap = new Map((baseIndices ?? []).map(i => [i.keyType, i]));
+  const curMap = new Map((curIndices ?? []).map(i => [i.keyType, i]));
+
+  for (const [keyType, baseIdx] of [...baseMap.entries()].sort((a, b) => compareCodeUnit(a[0], b[0]))) {
+    const curIdx = curMap.get(keyType);
+    if (!curIdx) {
+      breaking.push(`TS index signature removed: ${ref}[${keyType}]`);
+      continue;
+    }
+    if (!baseIdx.readonly && curIdx.readonly) {
+      breaking.push(`TS index signature became readonly: ${ref}[${keyType}]`);
+    } else if (baseIdx.readonly && !curIdx.readonly) {
+      additive.push(`TS index signature relaxed readonly -> mutable: ${ref}[${keyType}]`);
+    }
+    if (!isParamTypeCompatible(baseIdx.valueType, curIdx.valueType)) {
+      breaking.push(`TS index signature value type narrowed on ${ref}[${keyType}]: ${baseIdx.valueType} -> ${curIdx.valueType}`);
+    }
+  }
+
+  for (const keyType of [...curMap.keys()].sort(compareCodeUnit)) {
+    if (!baseMap.has(keyType)) {
+      additive.push(`TS index signature added: ${ref}[${keyType}]`);
+    }
+  }
+}
+
 function compareTsProperties(ref, baseProps, curProps, breaking, additive, { rejectNewRequired = false } = {}) {
   const baseMap = baseProps ?? {};
   const curMap = curProps ?? {};
@@ -2707,10 +3263,19 @@ function compareTsProperties(ref, baseProps, curProps, breaking, additive, { rej
     }
     const baseProp = baseMap[propName];
     const curProp = curMap[propName];
+
+    // P1-3: Both optional -> required AND required -> optional break consumers on exported/referenced types.
     if (baseProp.optional === true && curProp.optional === false) {
       breaking.push(`TS property narrowed optional -> required: ${ref}.${propName}`);
     } else if (baseProp.optional === false && curProp.optional === true) {
-      additive.push(`TS property widened required -> optional: ${ref}.${propName}`);
+      breaking.push(`TS property changed required -> optional: ${ref}.${propName}`);
+    }
+
+    // P1-4: Mutable -> readonly breaks assignment consumers; readonly -> mutable is additive.
+    if (baseProp.readonly === false && curProp.readonly === true) {
+      breaking.push(`TS property became readonly: ${ref}.${propName}`);
+    } else if (baseProp.readonly === true && curProp.readonly === false) {
+      additive.push(`TS property relaxed readonly -> mutable: ${ref}.${propName}`);
     }
 
     if (baseProp.signatures || curProp.signatures) {
@@ -2721,6 +3286,30 @@ function compareTsProperties(ref, baseProps, curProps, breaking, additive, { rej
       } else {
         compareTsSignatures(`${ref}.${propName}`, baseProp.signatures, curProp.signatures, breaking, additive, {
           checkAsync: true,
+        });
+      }
+      // P1-2: Recursively compare nested properties & index signatures on callable properties!
+      if (baseProp.properties || curProp.properties) {
+        compareTsProperties(`${ref}.${propName}`, baseProp.properties ?? {}, curProp.properties ?? {}, breaking, additive, {
+          rejectNewRequired,
+        });
+      }
+      if (baseProp.indexSignatures || curProp.indexSignatures) {
+        compareTsIndexSignatures(`${ref}.${propName}`, baseProp.indexSignatures ?? [], curProp.indexSignatures ?? [], breaking, additive);
+      }
+    } else if (baseProp.constructors || curProp.constructors) {
+      if (baseProp.constructors && !curProp.constructors) {
+        breaking.push(`TS constructable property changed to non-constructable: ${ref}.${propName}`);
+      } else if (!baseProp.constructors && curProp.constructors) {
+        breaking.push(`TS non-constructable property changed to constructable: ${ref}.${propName}`);
+      } else {
+        compareTsSignatures(`${ref}.${propName}.constructor`, baseProp.constructors, curProp.constructors, breaking, additive, {
+          checkAsync: false,
+        });
+      }
+      if (baseProp.properties || curProp.properties) {
+        compareTsProperties(`${ref}.${propName}`, baseProp.properties ?? {}, curProp.properties ?? {}, breaking, additive, {
+          rejectNewRequired,
         });
       }
     } else if (baseProp.type && curProp.type && !isParamTypeCompatible(baseProp.type, curProp.type)) {
@@ -2753,11 +3342,21 @@ function compareTsMethods(ref, baseMethods, curMethods, breaking, additive) {
     if (baseMethod.optional === true && curMethod.optional === false) {
       breaking.push(`TS method narrowed optional -> required: ${ref}.${methodName}`);
     } else if (baseMethod.optional === false && curMethod.optional === true) {
-      additive.push(`TS method widened required -> optional: ${ref}.${methodName}`);
+      breaking.push(`TS method changed required -> optional: ${ref}.${methodName}`);
+    }
+    if (baseMethod.readonly === false && curMethod.readonly === true) {
+      breaking.push(`TS method became readonly: ${ref}.${methodName}`);
+    } else if (baseMethod.readonly === true && curMethod.readonly === false) {
+      additive.push(`TS method relaxed readonly -> mutable: ${ref}.${methodName}`);
     }
     compareTsSignatures(`${ref}.${methodName}`, baseMethod.signatures, curMethod.signatures, breaking, additive, {
       checkAsync: true,
     });
+    if (baseMethod.properties || curMethod.properties) {
+      compareTsProperties(`${ref}.${methodName}`, baseMethod.properties ?? {}, curMethod.properties ?? {}, breaking, additive, {
+        rejectNewRequired: false,
+      });
+    }
   }
 
   for (const methodName of Object.keys(curMap).sort(compareCodeUnit)) {
@@ -2797,6 +3396,7 @@ function isUnionVariantCompatible(baseVar, curVar) {
     compareTsProperties("variant", baseVar.properties ?? {}, curVar.properties ?? {}, trialBreaking, trialAdditive, {
       rejectNewRequired: true,
     });
+    compareTsIndexSignatures("variant", baseVar.indexSignatures ?? [], curVar.indexSignatures ?? [], trialBreaking, trialAdditive);
     return trialBreaking.length === 0;
   }
   const trialBreaking = [];
@@ -2804,6 +3404,7 @@ function isUnionVariantCompatible(baseVar, curVar) {
   compareTsProperties("variant", baseVar.properties, curVar.properties, trialBreaking, trialAdditive, {
     rejectNewRequired: true,
   });
+  compareTsIndexSignatures("variant", baseVar.indexSignatures ?? [], curVar.indexSignatures ?? [], trialBreaking, trialAdditive);
   return trialBreaking.length === 0;
 }
 
@@ -2823,10 +3424,15 @@ function typeAliasToUnionVariants(sym) {
       kind: "callable",
       signatures: sym.signatures,
       ...(sym.properties ? { properties: sym.properties } : {}),
+      ...(sym.indexSignatures ? { indexSignatures: sym.indexSignatures } : {}),
     }];
   }
-  if (sym.properties) {
-    return [{ kind: "object", properties: sym.properties }];
+  if (sym.properties || sym.indexSignatures) {
+    return [{
+      indexSignatures: sym.indexSignatures ?? [],
+      kind: "object",
+      properties: sym.properties ?? {},
+    }];
   }
   if (typeof sym.type === "string" && sym.type.length > 0) {
     return [{ kind: "type", type: sym.type }];
@@ -2862,7 +3468,7 @@ function compareTsUnion(ref, baseUnion, curUnion, breaking, additive) {
 
 function compareTsSymbol(ref, baseSym, curSym, breaking, additive) {
   if (baseSym.hasValue === true && curSym.hasValue === false) {
-    breaking.push(`TS runtime value export removed (changed to type-only): ${ref}`);
+    breaking.push(`TS runtime value export removed (changed to type-only or ambient): ${ref}`);
   } else if (baseSym.hasValue === false && curSym.hasValue === true) {
     additive.push(`TS runtime value export added: ${ref}`);
   }
@@ -2892,6 +3498,7 @@ function compareTsSymbol(ref, baseSym, curSym, breaking, additive) {
       compareTsSignatures(`${ref}.constructor`, baseSym.constructors, curSym.constructors, breaking, additive, {
         checkAsync: false,
       });
+      compareTsIndexSignatures(ref, baseSym.indexSignatures, curSym.indexSignatures, breaking, additive);
       compareTsProperties(ref, baseSym.properties, curSym.properties, breaking, additive, { rejectNewRequired: false });
       compareTsMethods(ref, baseSym.methods, curSym.methods, breaking, additive);
       compareTsProperties(`${ref}[static]`, baseSym.staticProperties, curSym.staticProperties, breaking, additive, {
@@ -2901,6 +3508,7 @@ function compareTsSymbol(ref, baseSym, curSym, breaking, additive) {
       break;
     case "interface":
       compareTsTypeParams(ref, baseSym.typeParams, curSym.typeParams, breaking, additive);
+      compareTsIndexSignatures(ref, baseSym.indexSignatures, curSym.indexSignatures, breaking, additive);
       compareTsProperties(ref, baseSym.properties, curSym.properties, breaking, additive, { rejectNewRequired: true });
       if (baseSym.signatures || curSym.signatures) {
         if (baseSym.signatures && !curSym.signatures) {
@@ -2932,8 +3540,8 @@ function compareTsSymbol(ref, baseSym, curSym, breaking, additive) {
         break;
       }
 
-      const baseHasStructural = Boolean(baseSym.properties || baseSym.signatures || baseSym.constructors);
-      const curHasStructural = Boolean(curSym.properties || curSym.signatures || curSym.constructors);
+      const baseHasStructural = Boolean(baseSym.properties || baseSym.indexSignatures || baseSym.signatures || baseSym.constructors);
+      const curHasStructural = Boolean(curSym.properties || curSym.indexSignatures || curSym.signatures || curSym.constructors);
       if (baseHasStructural !== curHasStructural) {
         if (baseHasStructural && curSym.type && (curSym.type === "any" || curSym.type === "unknown")) {
           additive.push(`TS type alias widened on ${ref}: -> ${curSym.type}`);
@@ -2947,6 +3555,7 @@ function compareTsSymbol(ref, baseSym, curSym, breaking, additive) {
         compareTsProperties(ref, baseSym.properties ?? {}, curSym.properties ?? {}, breaking, additive, {
           rejectNewRequired: true,
         });
+        compareTsIndexSignatures(ref, baseSym.indexSignatures ?? [], curSym.indexSignatures ?? [], breaking, additive);
         if (baseSym.signatures || curSym.signatures) {
           if (baseSym.signatures && !curSym.signatures) {
             breaking.push(`TS type alias call signature removed: ${ref}`);
@@ -2976,7 +3585,7 @@ function compareTsSymbol(ref, baseSym, curSym, breaking, additive) {
       compareTsMembers(ref, baseSym.members, curSym.members, breaking, additive);
       break;
     case "variable": {
-      const hasObjectMembers = Boolean(baseSym.properties || baseSym.methods);
+      const hasObjectMembers = Boolean(baseSym.properties || baseSym.methods || baseSym.indexSignatures);
       if (baseSym.constructors || curSym.constructors) {
         compareTsSignatures(`${ref}.constructor`, baseSym.constructors ?? [], curSym.constructors ?? [], breaking, additive, {
           checkAsync: false,
@@ -2987,6 +3596,7 @@ function compareTsSymbol(ref, baseSym, curSym, breaking, additive) {
           rejectNewRequired: false,
         });
         compareTsMethods(ref, baseSym.methods ?? {}, curSym.methods ?? {}, breaking, additive);
+        compareTsIndexSignatures(ref, baseSym.indexSignatures ?? [], curSym.indexSignatures ?? [], breaking, additive);
       } else if (!isReturnTypeCompatible(baseSym.type, curSym.type)) {
         breaking.push(`TS variable type changed incompatibly on ${ref}: ${baseSym.type} -> ${curSym.type}`);
       }
@@ -3055,8 +3665,6 @@ function comparePythonSignature(ref, baseSig, curSig, breaking, additive) {
   const curKw = new Map(curSig.params.filter(p => p.kind === "kwonly").map(p => [p.name, p]));
   const curPosOrKw = new Map(curSig.params.filter(p => p.kind === "pos_or_kw").map(p => [p.name, p]));
 
-  // Check every required positional param in curPos: allowed only if already required positionally
-  // at the same slot OR if it was previously a required kwonly arg promoted to pos_or_kw (P2-E).
   for (let i = 0; i < curPos.length; i += 1) {
     const cp = curPos[i];
     if (cp.hasDefault) continue;
@@ -3082,7 +3690,6 @@ function comparePythonSignature(ref, baseSig, curSig, breaking, additive) {
     if (bp.kind === "pos_or_kw" && cp.kind === "posonly") {
       breaking.push(`Python parameter narrowed pos_or_kw -> posonly on ${ref}: ${bp.name}`);
     } else if (bp.kind === "posonly" && cp.kind === "pos_or_kw" && baseSig.hasKwargs) {
-      // P2-E: f(x, /, **kw) -> f(x, **kw) breaks f(1, x=2) with TypeError!
       breaking.push(`Python posonly parameter widened to pos_or_kw alongside **kwargs on ${ref}: ${cp.name}`);
     } else if (bp.kind === "pos_or_kw" && cp.name !== bp.name) {
       breaking.push(`Python positional parameter renamed/reordered on ${ref} at index ${i}: ${bp.name} -> ${cp.name}`);
@@ -3166,7 +3773,7 @@ function comparePythonFields(ref, baseFields, curFields, breaking, additive, { r
     } else if (baseMap[name].optional === true && curMap[name].optional === false) {
       breaking.push(`Python field narrowed optional -> required: ${ref}.${name}`);
     } else if (baseMap[name].optional === false && curMap[name].optional === true) {
-      additive.push(`Python field widened required -> optional: ${ref}.${name}`);
+      breaking.push(`Python field changed required -> optional: ${ref}.${name}`);
     }
   }
 
@@ -3222,8 +3829,6 @@ function comparePythonSymbol(ref, baseSym, curSym, breaking, additive) {
     }
 
     if (baseSym.fields || curSym.fields) {
-      // Constructor requirements for dataclass fields are enforced by `init` above;
-      // non-init attributes (field(init=False)) are additive for callers.
       comparePythonFields(ref, baseSym.fields, curSym.fields, breaking, additive, { rejectNewRequired: false });
     }
 
@@ -3299,6 +3904,70 @@ export function compareApiSurfaces(baseline, current) {
   for (const subpath of Object.keys(curSubpaths).sort(compareCodeUnit)) {
     if (!Object.hasOwn(baseSubpaths, subpath)) {
       additive.push(`TS subpath added: ${subpath}`);
+    }
+  }
+
+  // P1-8: Compare published JSON & wildcard JSON exports
+  const baseJson = baseline.typescript.jsonExports;
+  const curJson = current.typescript.jsonExports;
+  for (const subpath of Object.keys(baseJson).sort(compareCodeUnit)) {
+    if (!Object.hasOwn(curJson, subpath)) {
+      breaking.push(`TS JSON export subpath removed: ${subpath}`);
+      continue;
+    }
+    const baseFiles = new Set(baseJson[subpath].files);
+    const curFiles = new Set(curJson[subpath].files);
+    for (const file of [...baseFiles].sort(compareCodeUnit)) {
+      if (!curFiles.has(file)) {
+        breaking.push(`TS JSON export file removed: ${subpath} (${file})`);
+      }
+    }
+    for (const file of [...curFiles].sort(compareCodeUnit)) {
+      if (!baseFiles.has(file)) {
+        additive.push(`TS JSON export file added: ${subpath} (${file})`);
+      }
+    }
+  }
+  for (const subpath of Object.keys(curJson).sort(compareCodeUnit)) {
+    if (!Object.hasOwn(baseJson, subpath)) {
+      additive.push(`TS JSON export subpath added: ${subpath}`);
+    }
+  }
+
+  // P1-1: Compare non-exported/private referenced types reachable from public APIs.
+  // If a previously private referenced type was promoted to a public export, compare against the promoted export
+  // instead of falsely reporting removal (and still catch breaking mutations during promotion).
+  const baseRefs = baseline.typescript.referencedTypes;
+  const curRefs = current.typescript.referencedTypes;
+  for (const refKey of Object.keys(baseRefs).sort(compareCodeUnit)) {
+    if (!Object.hasOwn(curRefs, refKey)) {
+      const hashIdx = refKey.lastIndexOf("#");
+      const symName = hashIdx >= 0 ? refKey.slice(hashIdx + 1) : refKey;
+      const promotedTargets = [];
+      for (const sp of Object.keys(curSubpaths).sort(compareCodeUnit)) {
+        if (Object.hasOwn(curSubpaths[sp].exports, symName)) {
+          promotedTargets.push(curSubpaths[sp].exports[symName]);
+        }
+      }
+      if (promotedTargets.length > 0) {
+        const anyCompatible = promotedTargets.some(target => {
+          const trialBreaking = [];
+          compareTsSymbol(`[ref]${refKey}`, baseRefs[refKey], target, trialBreaking, []);
+          return trialBreaking.length === 0;
+        });
+        if (!anyCompatible) {
+          compareTsSymbol(`[ref]${refKey}`, baseRefs[refKey], promotedTargets[0], breaking, additive);
+        }
+      } else {
+        breaking.push(`TS referenced type removed: ${refKey}`);
+      }
+    } else {
+      compareTsSymbol(`[ref]${refKey}`, baseRefs[refKey], curRefs[refKey], breaking, additive);
+    }
+  }
+  for (const refKey of Object.keys(curRefs).sort(compareCodeUnit)) {
+    if (!Object.hasOwn(baseRefs, refKey)) {
+      additive.push(`TS referenced type added: ${refKey}`);
     }
   }
 

@@ -1387,6 +1387,239 @@
   },
   "schemaVersion": 1,
   "typescript": {
+    "jsonExports": {
+      "./contracts/*.schema.json": {
+        "files": [
+          "dist/contracts/host.schema.json",
+          "dist/contracts/mcp.schema.json",
+          "dist/contracts/surface.schema.json"
+        ],
+        "target": "./dist/contracts/*.schema.json"
+      },
+      "./testing/*.json": {
+        "files": [
+          "dist/testing/host.json",
+          "dist/testing/mcp.json",
+          "dist/testing/surface.json"
+        ],
+        "target": "./dist/testing/*.json"
+      }
+    },
+    "referencedTypes": {
+      "src/client/bridge.ts#Listener": {
+        "hasValue": false,
+        "kind": "type",
+        "signatures": [
+          {
+            "asyncMode": "sync",
+            "maxArgs": 1,
+            "minArgs": 1,
+            "params": [
+              {
+                "optional": false,
+                "rest": false,
+                "type": "Readonly<Record<string, unknown>>"
+              }
+            ],
+            "returnType": "void",
+            "typeParams": []
+          }
+        ],
+        "typeParams": []
+      },
+      "src/client/lifecycle.ts#Events": {
+        "hasValue": false,
+        "kind": "type",
+        "properties": {
+          "addEventListener": {
+            "optional": false,
+            "readonly": false,
+            "signatures": [
+              {
+                "asyncMode": "sync",
+                "maxArgs": 2,
+                "minArgs": 2,
+                "params": [
+                  {
+                    "optional": false,
+                    "rest": false,
+                    "type": "string"
+                  },
+                  {
+                    "optional": false,
+                    "rest": false,
+                    "type": "() => void"
+                  }
+                ],
+                "returnType": "void",
+                "typeParams": []
+              }
+            ]
+          },
+          "removeEventListener": {
+            "optional": false,
+            "readonly": false,
+            "signatures": [
+              {
+                "asyncMode": "sync",
+                "maxArgs": 2,
+                "minArgs": 2,
+                "params": [
+                  {
+                    "optional": false,
+                    "rest": false,
+                    "type": "string"
+                  },
+                  {
+                    "optional": false,
+                    "rest": false,
+                    "type": "() => void"
+                  }
+                ],
+                "returnType": "void",
+                "typeParams": []
+              }
+            ]
+          }
+        },
+        "typeParams": []
+      },
+      "src/client/transport.ts#MessageListener": {
+        "hasValue": false,
+        "kind": "type",
+        "signatures": [
+          {
+            "asyncMode": "sync",
+            "maxArgs": 1,
+            "minArgs": 1,
+            "params": [
+              {
+                "optional": false,
+                "rest": false,
+                "type": "{ origin: string; source: unknown; data: unknown; }"
+              }
+            ],
+            "returnType": "void",
+            "typeParams": []
+          }
+        ],
+        "typeParams": []
+      },
+      "src/hosts/codex.ts#CodexUiMeta": {
+        "hasValue": false,
+        "kind": "type",
+        "properties": {
+          "openai/ui": {
+            "optional": false,
+            "readonly": false,
+            "type": "{ entrypoints: CodexSurfaceEntrypoint[]; }"
+          },
+          "ui": {
+            "optional": false,
+            "readonly": false,
+            "type": "{ prefersBorder?: boolean; scrollable?: boolean; csp?: Readonly<Partial<Record<CspDirective, readonly string[]>>>; resourceUri: `ui://${string}`; }"
+          }
+        },
+        "typeParams": []
+      },
+      "src/plugins/compiler.ts#Manifest": {
+        "hasValue": false,
+        "kind": "type",
+        "properties": {
+          "author": {
+            "optional": true,
+            "readonly": true,
+            "type": "string | { readonly name: string; readonly email?: string; readonly url?: string; }"
+          },
+          "commandsDir": {
+            "optional": true,
+            "readonly": true,
+            "type": "string"
+          },
+          "description": {
+            "optional": false,
+            "readonly": true,
+            "type": "string"
+          },
+          "displayName": {
+            "optional": true,
+            "readonly": true,
+            "type": "string"
+          },
+          "homepage": {
+            "optional": true,
+            "readonly": true,
+            "type": "string"
+          },
+          "hooks": {
+            "optional": true,
+            "readonly": true,
+            "type": "Readonly<Record<string, unknown>> | string"
+          },
+          "interface": {
+            "optional": true,
+            "readonly": true,
+            "type": "{ readonly displayName?: string; readonly shortDescription?: string; readonly longDescription?: string; readonly developerName?: string; readonly category?: string; readonly capabilities?: readonly string[]; readonly websiteURL?: string; readonly privacyPolicyURL?: string; readonly termsOfServiceURL?: string; readonly defaultPrompt?: string | readonly string[]; readonly brandColor?: string; readonly composerIcon?: string; readonly logo?: string; readonly screenshots?: readonly string[]; }"
+          },
+          "keywords": {
+            "optional": true,
+            "readonly": true,
+            "type": "readonly string[]"
+          },
+          "license": {
+            "optional": true,
+            "readonly": true,
+            "type": "string"
+          },
+          "logo": {
+            "optional": true,
+            "readonly": true,
+            "type": "string"
+          },
+          "mcpServers": {
+            "optional": false,
+            "readonly": true,
+            "type": "Readonly<Record<string, PortableMcpServer>>"
+          },
+          "name": {
+            "optional": false,
+            "readonly": true,
+            "type": "string"
+          },
+          "repository": {
+            "optional": true,
+            "readonly": true,
+            "type": "string"
+          },
+          "rulesDir": {
+            "optional": true,
+            "readonly": true,
+            "type": "string"
+          },
+          "skillsDir": {
+            "optional": true,
+            "readonly": true,
+            "type": "string"
+          },
+          "suggestedPrompts": {
+            "optional": true,
+            "readonly": true,
+            "type": "readonly string[]"
+          },
+          "surfaces": {
+            "optional": true,
+            "readonly": true,
+            "type": "readonly (string | { readonly uri: string; readonly name?: string; })[]"
+          },
+          "version": {
+            "optional": false,
+            "readonly": true,
+            "type": "string"
+          }
+        },
+        "typeParams": []
+      }
+    },
     "subpaths": {
       "./client": {
         "conditions": [
@@ -1396,18 +1629,22 @@
         "exports": {
           "AutoResizeOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "delayMs": {
                 "optional": true,
+                "readonly": false,
                 "type": "number"
               },
               "epsilon": {
                 "optional": true,
+                "readonly": false,
                 "type": "number"
               },
               "subscribe": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -1430,10 +1667,12 @@
           },
           "CallToolOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "expectedVersion": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               }
             },
@@ -1465,30 +1704,36 @@
               }
             ],
             "hasValue": true,
+            "indexSignatures": [],
             "isAbstract": false,
             "kind": "class",
             "methods": {},
             "properties": {
               "cause": {
                 "optional": true,
+                "readonly": false,
                 "type": "unknown"
               },
               "message": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "name": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "stack": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               }
             },
             "staticMethods": {
               "captureStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -1513,6 +1758,7 @@
               },
               "prepareStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -1539,6 +1785,7 @@
             "staticProperties": {
               "stackTraceLimit": {
                 "optional": false,
+                "readonly": false,
                 "type": "number"
               }
             },
@@ -1546,18 +1793,22 @@
           },
           "DeepLinkState": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "params": {
                 "optional": true,
+                "readonly": false,
                 "type": "Record<string, string | number | boolean>"
               },
               "target": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "view": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               }
             },
@@ -1588,6 +1839,7 @@
             "properties": {
               "callTool": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -1617,6 +1869,7 @@
               },
               "close": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -1630,6 +1883,7 @@
               },
               "getHostCapabilities": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -1643,6 +1897,7 @@
               },
               "getHostContext": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -1656,6 +1911,7 @@
               },
               "initialize": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -1669,6 +1925,7 @@
               },
               "notifySizeChanged": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -1688,6 +1945,7 @@
               },
               "onHostContext": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -1707,6 +1965,7 @@
               },
               "onHostRequest": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -1731,6 +1990,7 @@
               },
               "onToolCancelled": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -1750,6 +2010,7 @@
               },
               "onToolInput": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -1769,6 +2030,7 @@
               },
               "onToolResult": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -1788,6 +2050,7 @@
               },
               "openLink": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -1807,6 +2070,7 @@
               },
               "requestDisplayMode": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -1826,6 +2090,7 @@
               },
               "sendMessage": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -1850,6 +2115,7 @@
               },
               "updateModelContext": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -1876,47 +2142,58 @@
             "typeParams": [],
             "union": [
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "appCapabilities": {
                     "optional": true,
+                    "readonly": false,
                     "type": "Readonly<Record<string, unknown>>"
                   },
                   "appInfo": {
                     "optional": false,
+                    "readonly": false,
                     "type": "Implementation"
                   },
                   "host": {
                     "optional": false,
+                    "readonly": false,
                     "type": "{ postMessage(message: unknown, targetOrigin: string): void; }"
                   },
                   "targetOrigin": {
                     "optional": true,
+                    "readonly": false,
                     "type": "string"
                   },
                   "timeoutMs": {
                     "optional": true,
+                    "readonly": false,
                     "type": "number"
                   },
                   "transport": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"postMessage\""
                   },
                   "view": {
                     "optional": false,
+                    "readonly": false,
                     "type": "{ addEventListener(type: \"message\", listener: MessageListener): void; removeEventListener(type: \"message\", listener: MessageListener): void; }"
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "baseUrl": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "fetch": {
                     "optional": true,
+                    "readonly": false,
                     "signatures": [
                       {
                         "asyncMode": "async",
@@ -1941,10 +2218,12 @@
                   },
                   "transport": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"loopback\""
                   },
                   "workspaceId": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   }
                 }
@@ -1974,14 +2253,17 @@
           },
           "LoopbackClientOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "baseUrl": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "fetch": {
                 "optional": true,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -2006,10 +2288,12 @@
               },
               "transport": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"loopback\""
               },
               "workspaceId": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               }
             },
@@ -2032,34 +2316,41 @@
               }
             ],
             "hasValue": true,
+            "indexSignatures": [],
             "isAbstract": false,
             "kind": "class",
             "methods": {},
             "properties": {
               "cause": {
                 "optional": true,
+                "readonly": false,
                 "type": "unknown"
               },
               "message": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "name": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "stack": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "status": {
                 "optional": false,
+                "readonly": true,
                 "type": "number"
               }
             },
             "staticMethods": {
               "captureStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -2084,6 +2375,7 @@
               },
               "prepareStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -2110,6 +2402,7 @@
             "staticProperties": {
               "stackTraceLimit": {
                 "optional": false,
+                "readonly": false,
                 "type": "number"
               }
             },
@@ -2121,23 +2414,28 @@
             "typeParams": [],
             "union": [
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "error": {
                     "optional": false,
+                    "readonly": false,
                     "type": "unknown"
                   },
                   "status": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"failed\""
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "status": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"duplicate\" | \"sent\" | \"unsupported\""
                   }
                 }
@@ -2146,34 +2444,42 @@
           },
           "PostMessageOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "appCapabilities": {
                 "optional": true,
+                "readonly": false,
                 "type": "Readonly<Record<string, unknown>>"
               },
               "appInfo": {
                 "optional": false,
+                "readonly": false,
                 "type": "Implementation"
               },
               "host": {
                 "optional": false,
+                "readonly": false,
                 "type": "{ postMessage(message: unknown, targetOrigin: string): void; }"
               },
               "targetOrigin": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "timeoutMs": {
                 "optional": true,
+                "readonly": false,
                 "type": "number"
               },
               "transport": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"postMessage\""
               },
               "view": {
                 "optional": false,
+                "readonly": false,
                 "type": "{ addEventListener(type: \"message\", listener: MessageListener): void; removeEventListener(type: \"message\", listener: MessageListener): void; }"
               }
             },
@@ -2206,38 +2512,46 @@
               }
             ],
             "hasValue": true,
+            "indexSignatures": [],
             "isAbstract": false,
             "kind": "class",
             "methods": {},
             "properties": {
               "cause": {
                 "optional": true,
+                "readonly": false,
                 "type": "unknown"
               },
               "code": {
                 "optional": false,
+                "readonly": true,
                 "type": "number"
               },
               "data": {
                 "optional": true,
+                "readonly": true,
                 "type": "unknown"
               },
               "message": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "name": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "stack": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               }
             },
             "staticMethods": {
               "captureStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -2262,6 +2576,7 @@
               },
               "prepareStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -2288,6 +2603,7 @@
             "staticProperties": {
               "stackTraceLimit": {
                 "optional": false,
+                "readonly": false,
                 "type": "number"
               }
             },
@@ -2315,11 +2631,13 @@
               }
             ],
             "hasValue": true,
+            "indexSignatures": [],
             "isAbstract": false,
             "kind": "class",
             "methods": {
               "toRpcError": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -2335,48 +2653,59 @@
             "properties": {
               "cause": {
                 "optional": true,
+                "readonly": false,
                 "type": "unknown"
               },
               "code": {
                 "optional": false,
+                "readonly": true,
                 "type": "\"version_conflict\""
               },
               "currentVersion": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "data": {
                 "optional": false,
+                "readonly": true,
                 "type": "{ code: string; currentVersion: string; refreshRequired: boolean; }"
               },
               "expectedVersion": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "message": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "name": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "refreshRequired": {
                 "optional": false,
+                "readonly": true,
                 "type": "true"
               },
               "stack": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "status": {
                 "optional": false,
+                "readonly": true,
                 "type": "409"
               }
             },
             "staticMethods": {
               "captureStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -2401,6 +2730,7 @@
               },
               "prepareStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -2427,6 +2757,7 @@
             "staticProperties": {
               "stackTraceLimit": {
                 "optional": false,
+                "readonly": false,
                 "type": "number"
               }
             },
@@ -2438,10 +2769,12 @@
             "properties": {
               "height": {
                 "optional": true,
+                "readonly": false,
                 "type": "number"
               },
               "width": {
                 "optional": true,
+                "readonly": false,
                 "type": "number"
               }
             },
@@ -2692,18 +3025,22 @@
             "properties": {
               "baseUriDomains": {
                 "optional": true,
+                "readonly": true,
                 "type": "readonly string[]"
               },
               "connectDomains": {
                 "optional": true,
+                "readonly": true,
                 "type": "readonly string[]"
               },
               "frameDomains": {
                 "optional": true,
+                "readonly": true,
                 "type": "readonly string[]"
               },
               "resourceDomains": {
                 "optional": true,
+                "readonly": true,
                 "type": "readonly string[]"
               }
             },
@@ -2711,22 +3048,27 @@
           },
           "AppHtmlSnapshot": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "build": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "bytes": {
                 "optional": false,
+                "readonly": true,
                 "type": "number"
               },
               "html": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "uiSha256": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               }
             },
@@ -2734,18 +3076,22 @@
           },
           "AppSurface": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "build": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "capabilities": {
                 "optional": false,
+                "readonly": true,
                 "type": "{ readonly resources: Readonly<Record<string, unknown>>; }"
               },
               "read": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -2765,14 +3111,17 @@
               },
               "resource": {
                 "optional": false,
+                "readonly": true,
                 "type": "Readonly<{ uri: `ui://${string}`; name: string; mimeType: \"text/html;profile=mcp-app\"; }>"
               },
               "toolMeta": {
                 "optional": false,
+                "readonly": true,
                 "type": "{ readonly ui: { readonly resourceUri: `ui://${string}`; }; }"
               },
               "uiSha256": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               }
             },
@@ -2790,10 +3139,12 @@
           },
           "CallToolOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "expectedVersion": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               }
             },
@@ -2801,18 +3152,28 @@
           },
           "ClientCapabilities": {
             "hasValue": false,
+            "indexSignatures": [
+              {
+                "keyType": "string",
+                "readonly": true,
+                "valueType": "unknown"
+              }
+            ],
             "kind": "interface",
             "properties": {
               "elicitation": {
                 "optional": true,
+                "readonly": false,
                 "type": "{ form?: Readonly<Record<string, unknown>>; url?: Readonly<Record<string, unknown>>; }"
               },
               "experimental": {
                 "optional": true,
+                "readonly": false,
                 "type": "Readonly<Record<string, Readonly<Record<string, unknown>>>>"
               },
               "extensions": {
                 "optional": true,
+                "readonly": false,
                 "type": "Readonly<Record<string, Readonly<Record<string, unknown>>>>"
               }
             },
@@ -2820,14 +3181,17 @@
           },
           "ConfirmRequest": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "method": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"elicitation/create\""
               },
               "params": {
                 "optional": false,
+                "readonly": false,
                 "type": "{ mode: \"form\"; message: string; requestedSchema: { type: \"object\"; properties: { confirm: { type: \"boolean\"; default: false; }; }; required: [\"confirm\"]; }; }"
               }
             },
@@ -2835,18 +3199,22 @@
           },
           "CspCase": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "expected": {
                 "optional": false,
+                "readonly": false,
                 "type": "Readonly<Partial<Record<CspDirective, readonly string[]>>>"
               },
               "profile": {
                 "optional": false,
+                "readonly": false,
                 "type": "CspProfile"
               },
               "requested": {
                 "optional": false,
+                "readonly": false,
                 "type": "Readonly<Partial<Record<CspDirective, readonly string[]>>>"
               }
             },
@@ -2905,30 +3273,36 @@
               }
             ],
             "hasValue": true,
+            "indexSignatures": [],
             "isAbstract": false,
             "kind": "class",
             "methods": {},
             "properties": {
               "cause": {
                 "optional": true,
+                "readonly": false,
                 "type": "unknown"
               },
               "message": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "name": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "stack": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               }
             },
             "staticMethods": {
               "captureStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -2953,6 +3327,7 @@
               },
               "prepareStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -2979,6 +3354,7 @@
             "staticProperties": {
               "stackTraceLimit": {
                 "optional": false,
+                "readonly": false,
                 "type": "number"
               }
             },
@@ -2986,18 +3362,22 @@
           },
           "DeepLinkState": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "params": {
                 "optional": true,
+                "readonly": false,
                 "type": "Record<string, string | number | boolean>"
               },
               "target": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "view": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               }
             },
@@ -3005,30 +3385,37 @@
           },
           "DiscoverResult": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "_meta": {
                 "optional": false,
+                "readonly": false,
                 "type": "{ \"io.modelcontextprotocol/serverInfo\": Implementation; }"
               },
               "cacheScope": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"private\" | \"public\""
               },
               "capabilities": {
                 "optional": false,
+                "readonly": false,
                 "type": "ServerCapabilities"
               },
               "resultType": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"complete\""
               },
               "supportedVersions": {
                 "optional": false,
+                "readonly": false,
                 "type": "readonly ProtocolVersion[]"
               },
               "ttlMs": {
                 "optional": false,
+                "readonly": false,
                 "type": "number"
               }
             },
@@ -3036,18 +3423,22 @@
           },
           "HostIdentity": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "entrypoint": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "host": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "version": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               }
             },
@@ -3055,22 +3446,27 @@
           },
           "HostProfile": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "entrypoint": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "features": {
                 "optional": false,
+                "readonly": false,
                 "type": "Readonly<Record<string, boolean>>"
               },
               "host": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "version": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               }
             },
@@ -3078,14 +3474,17 @@
           },
           "Implementation": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "name": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "version": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               }
             },
@@ -3093,14 +3492,17 @@
           },
           "InitializeRequest": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "method": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"initialize\""
               },
               "params": {
                 "optional": false,
+                "readonly": false,
                 "type": "{ protocolVersion: string; clientInfo: Implementation; capabilities: ClientCapabilities; }"
               }
             },
@@ -3108,18 +3510,22 @@
           },
           "InitializeResult": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "capabilities": {
                 "optional": false,
+                "readonly": false,
                 "type": "ServerCapabilities"
               },
               "protocolVersion": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"2025-11-25\""
               },
               "serverInfo": {
                 "optional": false,
+                "readonly": false,
                 "type": "Implementation"
               }
             },
@@ -3127,18 +3533,22 @@
           },
           "InputRequiredResult": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "inputRequests": {
                 "optional": false,
+                "readonly": false,
                 "type": "{ confirm: ConfirmRequest; }"
               },
               "requestState": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "resultType": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"input_required\""
               }
             },
@@ -3161,8 +3571,14 @@
           },
           "Metadata": {
             "hasValue": false,
+            "indexSignatures": [
+              {
+                "keyType": "string",
+                "readonly": true,
+                "valueType": "unknown"
+              }
+            ],
             "kind": "type",
-            "type": "{ readonly [x: string]: unknown; }",
             "typeParams": []
           },
           "PROTOCOL_VERSION": {
@@ -3192,18 +3608,28 @@
           },
           "RequestMeta": {
             "hasValue": false,
+            "indexSignatures": [
+              {
+                "keyType": "string",
+                "readonly": true,
+                "valueType": "unknown"
+              }
+            ],
             "kind": "interface",
             "properties": {
               "io.modelcontextprotocol/clientCapabilities": {
                 "optional": false,
+                "readonly": false,
                 "type": "ClientCapabilities"
               },
               "io.modelcontextprotocol/clientInfo": {
                 "optional": true,
+                "readonly": false,
                 "type": "Implementation"
               },
               "io.modelcontextprotocol/protocolVersion": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"2026-07-28\""
               }
             },
@@ -3227,22 +3653,33 @@
           },
           "ServerCapabilities": {
             "hasValue": false,
+            "indexSignatures": [
+              {
+                "keyType": "string",
+                "readonly": true,
+                "valueType": "unknown"
+              }
+            ],
             "kind": "interface",
             "properties": {
               "experimental": {
                 "optional": true,
+                "readonly": false,
                 "type": "Readonly<Record<string, Readonly<Record<string, unknown>>>>"
               },
               "extensions": {
                 "optional": true,
+                "readonly": false,
                 "type": "Readonly<Record<string, Readonly<Record<string, unknown>>>>"
               },
               "resources": {
                 "optional": true,
+                "readonly": false,
                 "type": "Readonly<Record<string, unknown>>"
               },
               "tools": {
                 "optional": true,
+                "readonly": false,
                 "type": "Readonly<Record<string, unknown>>"
               }
             },
@@ -3250,14 +3687,17 @@
           },
           "StatelessRequest": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "method": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "params": {
                 "optional": false,
+                "readonly": false,
                 "type": "Readonly<Record<string, unknown>> & { _meta: RequestMeta; requestState?: string; inputResponses?: Readonly<Record<string, Readonly<Record<string, unknown>>>>; }"
               }
             },
@@ -3290,11 +3730,13 @@
               }
             ],
             "hasValue": true,
+            "indexSignatures": [],
             "isAbstract": false,
             "kind": "class",
             "methods": {
               "toRpcError": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -3310,48 +3752,59 @@
             "properties": {
               "cause": {
                 "optional": true,
+                "readonly": false,
                 "type": "unknown"
               },
               "code": {
                 "optional": false,
+                "readonly": true,
                 "type": "\"version_conflict\""
               },
               "currentVersion": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "data": {
                 "optional": false,
+                "readonly": true,
                 "type": "{ code: string; currentVersion: string; refreshRequired: boolean; }"
               },
               "expectedVersion": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "message": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "name": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "refreshRequired": {
                 "optional": false,
+                "readonly": true,
                 "type": "true"
               },
               "stack": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "status": {
                 "optional": false,
+                "readonly": true,
                 "type": "409"
               }
             },
             "staticMethods": {
               "captureStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -3376,6 +3829,7 @@
               },
               "prepareStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -3402,6 +3856,7 @@
             "staticProperties": {
               "stackTraceLimit": {
                 "optional": false,
+                "readonly": false,
                 "type": "number"
               }
             },
@@ -3532,31 +3987,38 @@
             "typeParams": [],
             "union": [
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "hideFloatingComposer": {
                     "optional": true,
+                    "readonly": false,
                     "type": "false | true"
                   },
                   "title": {
                     "optional": true,
+                    "readonly": false,
                     "type": "string"
                   },
                   "type": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"aux_pane\""
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "title": {
                     "optional": true,
+                    "readonly": false,
                     "type": "string"
                   },
                   "type": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"global\""
                   }
                 }
@@ -3565,42 +4027,52 @@
           },
           "AntigravitySurfaceOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "csp": {
                 "optional": true,
+                "readonly": false,
                 "type": "Readonly<Partial<Record<CspDirective, readonly string[]>>>"
               },
               "description": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "entrypoints": {
                 "optional": true,
+                "readonly": false,
                 "type": "readonly (AntigravitySurfaceEntrypoint | \"aux_pane\" | \"global\")[]"
               },
               "group": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "hideFloatingComposer": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               },
               "label": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "prefersBorder": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               },
               "resourceUri": {
                 "optional": false,
+                "readonly": false,
                 "type": "`ui://${string}`"
               },
               "scrollable": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               }
             },
@@ -3654,49 +4126,60 @@
             "typeParams": [],
             "union": [
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "extensions": {
                     "optional": false,
+                    "readonly": false,
                     "type": "readonly string[]"
                   },
                   "type": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"file\""
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "greeting": {
                     "optional": true,
+                    "readonly": false,
                     "type": "string"
                   },
                   "type": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"global\""
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "patterns": {
                     "optional": false,
+                    "readonly": false,
                     "type": "readonly string[]"
                   },
                   "type": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"deepLink\""
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "type": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"thread\""
                   }
                 }
@@ -3709,34 +4192,42 @@
             "properties": {
               "allowBlob": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               },
               "csp": {
                 "optional": true,
+                "readonly": false,
                 "type": "Readonly<Partial<Record<CspDirective, readonly string[]>>>"
               },
               "entrypoints": {
                 "optional": true,
+                "readonly": false,
                 "type": "readonly (\"global\" | CodexSurfaceEntrypoint | \"thread\")[]"
               },
               "legacyWidgetMeta": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               },
               "prefersBorder": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               },
               "resourceUri": {
                 "optional": false,
+                "readonly": false,
                 "type": "`ui://${string}`"
               },
               "scrollable": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               },
               "widgetAccessible": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               }
             },
@@ -3770,14 +4261,17 @@
           },
           "HostDetection": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "host": {
                 "optional": false,
+                "readonly": false,
                 "type": "HostId"
               },
               "source": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"capability\" | \"explicit\" | \"fallback\" | \"host\""
               }
             },
@@ -3785,26 +4279,32 @@
           },
           "HostHints": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "capabilities": {
                 "optional": true,
+                "readonly": false,
                 "type": "Readonly<Record<string, unknown>>"
               },
               "clientInfo": {
                 "optional": true,
+                "readonly": false,
                 "type": "{ name: string; version?: string; }"
               },
               "entrypoint": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "env": {
                 "optional": true,
+                "readonly": false,
                 "type": "Readonly<Record<string, string | undefined>>"
               },
               "explicitHost": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               }
             },
@@ -3847,18 +4347,22 @@
           },
           "OpenAiNavigateNotification": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "jsonrpc": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"2.0\""
               },
               "method": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"openai/notifications/navigate\""
               },
               "params": {
                 "optional": false,
+                "readonly": false,
                 "type": "{ url: string; }"
               }
             },
@@ -3866,10 +4370,12 @@
           },
           "OpenAiWindow": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "openai": {
                 "optional": true,
+                "readonly": false,
                 "type": "{ callTool?(name: string, args: Readonly<Record<string, unknown>>): unknown; sendFollowUpMessage?(message: { prompt: string; }): unknown; openExternal?(link: { href: string; }): unknown; }"
               }
             },
@@ -3892,22 +4398,27 @@
           },
           "SurfaceMetaOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "csp": {
                 "optional": true,
+                "readonly": false,
                 "type": "Readonly<Partial<Record<CspDirective, readonly string[]>>>"
               },
               "prefersBorder": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               },
               "resourceUri": {
                 "optional": false,
+                "readonly": false,
                 "type": "`ui://${string}`"
               },
               "scrollable": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               }
             },
@@ -3930,22 +4441,27 @@
           },
           "WebMcpBridgeOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "description": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "document": {
                 "optional": true,
+                "readonly": false,
                 "type": "WebMcpDocument<T>"
               },
               "name": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "readState": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "mixed",
@@ -3959,6 +4475,7 @@
               },
               "updateModelContext": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -3987,10 +4504,12 @@
           },
           "WebMcpDocument": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "modelContext": {
                 "optional": true,
+                "readonly": false,
                 "type": "{ registerTool(tool: WebMcpTool<T>, options: { signal: { readonly aborted: boolean; }; }): void | Promise<void>; unregisterTool?(name: string): void; }"
               }
             },
@@ -4004,18 +4523,22 @@
           },
           "WebMcpTool": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "annotations": {
                 "optional": false,
+                "readonly": false,
                 "type": "{ readOnlyHint: true; }"
               },
               "description": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "execute": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -4029,10 +4552,12 @@
               },
               "inputSchema": {
                 "optional": false,
+                "readonly": false,
                 "type": "{ type: \"object\"; properties: Readonly<Record<string, unknown>>; }"
               },
               "name": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               }
             },
@@ -4633,31 +5158,38 @@
             "typeParams": [],
             "union": [
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "hideFloatingComposer": {
                     "optional": true,
+                    "readonly": false,
                     "type": "false | true"
                   },
                   "title": {
                     "optional": true,
+                    "readonly": false,
                     "type": "string"
                   },
                   "type": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"aux_pane\""
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "title": {
                     "optional": true,
+                    "readonly": false,
                     "type": "string"
                   },
                   "type": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"global\""
                   }
                 }
@@ -4666,42 +5198,52 @@
           },
           "AntigravitySurfaceOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "csp": {
                 "optional": true,
+                "readonly": false,
                 "type": "Readonly<Partial<Record<CspDirective, readonly string[]>>>"
               },
               "description": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "entrypoints": {
                 "optional": true,
+                "readonly": false,
                 "type": "readonly (AntigravitySurfaceEntrypoint | \"aux_pane\" | \"global\")[]"
               },
               "group": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "hideFloatingComposer": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               },
               "label": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "prefersBorder": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               },
               "resourceUri": {
                 "optional": false,
+                "readonly": false,
                 "type": "`ui://${string}`"
               },
               "scrollable": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               }
             },
@@ -4905,49 +5447,60 @@
             "typeParams": [],
             "union": [
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "extensions": {
                     "optional": false,
+                    "readonly": false,
                     "type": "readonly string[]"
                   },
                   "type": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"file\""
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "greeting": {
                     "optional": true,
+                    "readonly": false,
                     "type": "string"
                   },
                   "type": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"global\""
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "patterns": {
                     "optional": false,
+                    "readonly": false,
                     "type": "readonly string[]"
                   },
                   "type": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"deepLink\""
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "type": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"thread\""
                   }
                 }
@@ -4960,34 +5513,42 @@
             "properties": {
               "allowBlob": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               },
               "csp": {
                 "optional": true,
+                "readonly": false,
                 "type": "Readonly<Partial<Record<CspDirective, readonly string[]>>>"
               },
               "entrypoints": {
                 "optional": true,
+                "readonly": false,
                 "type": "readonly (\"global\" | CodexSurfaceEntrypoint | \"thread\")[]"
               },
               "legacyWidgetMeta": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               },
               "prefersBorder": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               },
               "resourceUri": {
                 "optional": false,
+                "readonly": false,
                 "type": "`ui://${string}`"
               },
               "scrollable": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               },
               "widgetAccessible": {
                 "optional": true,
+                "readonly": false,
                 "type": "false | true"
               }
             },
@@ -5001,18 +5562,22 @@
           },
           "OpenAiNavigateNotification": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "jsonrpc": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"2.0\""
               },
               "method": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"openai/notifications/navigate\""
               },
               "params": {
                 "optional": false,
+                "readonly": false,
                 "type": "{ url: string; }"
               }
             },
@@ -5020,10 +5585,12 @@
           },
           "OpenAiWindow": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "openai": {
                 "optional": true,
+                "readonly": false,
                 "type": "{ callTool?(name: string, args: Readonly<Record<string, unknown>>): unknown; sendFollowUpMessage?(message: { prompt: string; }): unknown; openExternal?(link: { href: string; }): unknown; }"
               }
             },
@@ -5031,22 +5598,27 @@
           },
           "WebMcpBridgeOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "description": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "document": {
                 "optional": true,
+                "readonly": false,
                 "type": "WebMcpDocument<T>"
               },
               "name": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "readState": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "mixed",
@@ -5060,6 +5632,7 @@
               },
               "updateModelContext": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -5088,10 +5661,12 @@
           },
           "WebMcpDocument": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "modelContext": {
                 "optional": true,
+                "readonly": false,
                 "type": "{ registerTool(tool: WebMcpTool<T>, options: { signal: { readonly aborted: boolean; }; }): void | Promise<void>; unregisterTool?(name: string): void; }"
               }
             },
@@ -5105,18 +5680,22 @@
           },
           "WebMcpTool": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "annotations": {
                 "optional": false,
+                "readonly": false,
                 "type": "{ readOnlyHint: true; }"
               },
               "description": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "execute": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -5130,10 +5709,12 @@
               },
               "inputSchema": {
                 "optional": false,
+                "readonly": false,
                 "type": "{ type: \"object\"; properties: Readonly<Record<string, unknown>>; }"
               },
               "name": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               }
             },
@@ -5501,18 +6082,22 @@
         "exports": {
           "CompiledPluginBundle": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "diagnostics": {
                 "optional": false,
+                "readonly": true,
                 "type": "readonly PluginDiagnostic[]"
               },
               "files": {
                 "optional": false,
+                "readonly": true,
                 "type": "Readonly<Record<string, string>>"
               },
               "target": {
                 "optional": false,
+                "readonly": true,
                 "type": "PluginTarget"
               }
             },
@@ -5520,22 +6105,27 @@
           },
           "PluginCompileOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "htmlSnapshots": {
                 "optional": true,
+                "readonly": true,
                 "type": "readonly { readonly uri: string; readonly html: string; readonly expectedBuild?: string; }[]"
               },
               "marketplace": {
                 "optional": true,
+                "readonly": true,
                 "type": "{ readonly name: string; readonly displayName?: string; readonly sourcePath?: string; readonly category?: string; }"
               },
               "previousVersion": {
                 "optional": true,
+                "readonly": true,
                 "type": "string"
               },
               "requireAbsoluteCommand": {
                 "optional": true,
+                "readonly": true,
                 "type": "false | true"
               }
             },
@@ -5543,22 +6133,27 @@
           },
           "PluginDiagnostic": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "code": {
                 "optional": false,
+                "readonly": true,
                 "type": "\"data-build-mismatch\" | \"invalid-surface-uri\" | \"literal-plugin-root\" | \"relative-command\" | \"stale-version\" | \"unsafe-path\""
               },
               "message": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "path": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "severity": {
                 "optional": false,
+                "readonly": true,
                 "type": "\"error\" | \"warning\""
               }
             },
@@ -5566,26 +6161,32 @@
           },
           "PluginDoctorOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "compiledFiles": {
                 "optional": true,
+                "readonly": true,
                 "type": "Readonly<Record<string, string>>"
               },
               "htmlSnapshots": {
                 "optional": true,
+                "readonly": true,
                 "type": "readonly { readonly uri: string; readonly html: string; readonly expectedBuild?: string; }[]"
               },
               "manifest": {
                 "optional": false,
+                "readonly": true,
                 "type": "PortablePluginManifest<Hooks>"
               },
               "previousVersion": {
                 "optional": true,
+                "readonly": true,
                 "type": "string"
               },
               "requireAbsoluteCommand": {
                 "optional": true,
+                "readonly": true,
                 "type": "false | true"
               }
             },
@@ -5603,8 +6204,15 @@
             "typeParams": [],
             "union": [
               {
-                "kind": "type",
-                "type": "Readonly<Record<string, unknown>>"
+                "indexSignatures": [
+                  {
+                    "keyType": "string",
+                    "readonly": true,
+                    "valueType": "unknown"
+                  }
+                ],
+                "kind": "object",
+                "properties": {}
               },
               {
                 "kind": "type",
@@ -5614,30 +6222,37 @@
           },
           "PluginLinkExpectation": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "configJson": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "expectedArgs": {
                 "optional": true,
+                "readonly": true,
                 "type": "readonly string[]"
               },
               "expectedCommand": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "requiredEnv": {
                 "optional": true,
+                "readonly": true,
                 "type": "Readonly<Record<string, string>> | readonly string[]"
               },
               "serverName": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "target": {
                 "optional": false,
+                "readonly": true,
                 "type": "PluginTarget"
               }
             },
@@ -5645,14 +6260,17 @@
           },
           "PluginLinkResult": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "linked": {
                 "optional": false,
+                "readonly": true,
                 "type": "boolean"
               },
               "reasons": {
                 "optional": false,
+                "readonly": true,
                 "type": "readonly string[]"
               }
             },
@@ -5691,51 +6309,63 @@
             "typeParams": [],
             "union": [
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "args": {
                     "optional": true,
+                    "readonly": true,
                     "type": "readonly string[]"
                   },
                   "command": {
                     "optional": false,
+                    "readonly": true,
                     "type": "string"
                   },
                   "env": {
                     "optional": true,
+                    "readonly": true,
                     "type": "Readonly<Record<string, string>>"
                   },
                   "type": {
                     "optional": true,
+                    "readonly": true,
                     "type": "\"stdio\""
                   },
                   "url": {
                     "optional": true,
+                    "readonly": true,
                     "type": "undefined"
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "args": {
                     "optional": true,
+                    "readonly": true,
                     "type": "undefined"
                   },
                   "command": {
                     "optional": true,
+                    "readonly": true,
                     "type": "undefined"
                   },
                   "env": {
                     "optional": true,
+                    "readonly": true,
                     "type": "undefined"
                   },
                   "type": {
                     "optional": true,
+                    "readonly": true,
                     "type": "\"http\" | \"remote\" | \"sse\" | \"streamable-http\""
                   },
                   "url": {
                     "optional": false,
+                    "readonly": true,
                     "type": "string"
                   }
                 }
@@ -5744,78 +6374,97 @@
           },
           "PortablePluginManifest": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "author": {
                 "optional": true,
+                "readonly": true,
                 "type": "string | { readonly name: string; readonly email?: string; readonly url?: string; }"
               },
               "commandsDir": {
                 "optional": true,
+                "readonly": true,
                 "type": "string"
               },
               "description": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "displayName": {
                 "optional": true,
+                "readonly": true,
                 "type": "string"
               },
               "homepage": {
                 "optional": true,
+                "readonly": true,
                 "type": "string"
               },
               "hooks": {
                 "optional": true,
+                "readonly": true,
                 "type": "Hooks"
               },
               "interface": {
                 "optional": true,
+                "readonly": true,
                 "type": "{ readonly displayName?: string; readonly shortDescription?: string; readonly longDescription?: string; readonly developerName?: string; readonly category?: string; readonly capabilities?: readonly string[]; readonly websiteURL?: string; readonly privacyPolicyURL?: string; readonly termsOfServiceURL?: string; readonly defaultPrompt?: string | readonly string[]; readonly brandColor?: string; readonly composerIcon?: string; readonly logo?: string; readonly screenshots?: readonly string[]; }"
               },
               "keywords": {
                 "optional": true,
+                "readonly": true,
                 "type": "readonly string[]"
               },
               "license": {
                 "optional": true,
+                "readonly": true,
                 "type": "string"
               },
               "logo": {
                 "optional": true,
+                "readonly": true,
                 "type": "string"
               },
               "mcpServers": {
                 "optional": false,
+                "readonly": true,
                 "type": "Readonly<Record<string, PortableMcpServer>>"
               },
               "name": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "repository": {
                 "optional": true,
+                "readonly": true,
                 "type": "string"
               },
               "rulesDir": {
                 "optional": true,
+                "readonly": true,
                 "type": "string"
               },
               "skillsDir": {
                 "optional": true,
+                "readonly": true,
                 "type": "string"
               },
               "suggestedPrompts": {
                 "optional": true,
+                "readonly": true,
                 "type": "readonly string[]"
               },
               "surfaces": {
                 "optional": true,
+                "readonly": true,
                 "type": "readonly (string | { readonly uri: string; readonly name?: string; })[]"
               },
               "version": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               }
             },
@@ -5829,18 +6478,22 @@
           },
           "StandaloneMcpConfig": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "content": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "format": {
                 "optional": false,
+                "readonly": true,
                 "type": "\"json\" | \"toml\""
               },
               "target": {
                 "optional": false,
+                "readonly": true,
                 "type": "\"generic\" | \"vscode\" | PluginTarget"
               }
             },
@@ -5988,18 +6641,22 @@
         "exports": {
           "ActionIdentity": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "approvalDigest": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "canonicalInput": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "idempotencyKey": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               }
             },
@@ -6007,26 +6664,32 @@
           },
           "ApprovalBinding": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "approvalDigest": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "canonicalInput": {
                 "optional": true,
+                "readonly": true,
                 "type": "string"
               },
               "expiresAt": {
                 "optional": false,
+                "readonly": true,
                 "type": "number"
               },
               "idempotencyKey": {
                 "optional": true,
+                "readonly": true,
                 "type": "string"
               },
               "state": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               }
             },
@@ -6034,10 +6697,12 @@
           },
           "ApprovalStore": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "get": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "mixed",
@@ -6057,6 +6722,7 @@
               },
               "issue": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "mixed",
@@ -6079,10 +6745,12 @@
           },
           "CallToolOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "expectedVersion": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               }
             },
@@ -6094,44 +6762,54 @@
             "typeParams": [],
             "union": [
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "allowed": {
                     "optional": false,
+                    "readonly": false,
                     "type": "false"
                   },
                   "result": {
                     "optional": false,
+                    "readonly": false,
                     "type": "InputRequiredResult"
                   },
                   "status": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"input_required\""
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "allowed": {
                     "optional": false,
+                    "readonly": false,
                     "type": "false"
                   },
                   "status": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"denied\" | \"unavailable\""
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "allowed": {
                     "optional": false,
+                    "readonly": false,
                     "type": "true"
                   },
                   "status": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"confirmed\""
                   }
                 }
@@ -6140,18 +6818,22 @@
           },
           "ConfirmationOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "approvalDigest": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "approvalStore": {
                 "optional": true,
+                "readonly": false,
                 "type": "ApprovalStore"
               },
               "elicit": {
                 "optional": true,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -6171,26 +6853,32 @@
               },
               "expiresAt": {
                 "optional": true,
+                "readonly": false,
                 "type": "number"
               },
               "idempotencyKey": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "input": {
                 "optional": true,
+                "readonly": false,
                 "type": "unknown"
               },
               "message": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "mode": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"best-effort\" | \"fail-closed\""
               },
               "state": {
                 "optional": true,
+                "readonly": false,
                 "type": "{ issue(): string | Promise<string>; verify(value: string): boolean | Promise<boolean>; }"
               }
             },
@@ -6213,30 +6901,36 @@
               }
             ],
             "hasValue": true,
+            "indexSignatures": [],
             "isAbstract": false,
             "kind": "class",
             "methods": {},
             "properties": {
               "cause": {
                 "optional": true,
+                "readonly": false,
                 "type": "unknown"
               },
               "message": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "name": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "stack": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               }
             },
             "staticMethods": {
               "captureStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -6261,6 +6955,7 @@
               },
               "prepareStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -6287,6 +6982,7 @@
             "staticProperties": {
               "stackTraceLimit": {
                 "optional": false,
+                "readonly": false,
                 "type": "number"
               }
             },
@@ -6294,18 +6990,22 @@
           },
           "ExecutionOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "approvalDigest": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "approvalStore": {
                 "optional": true,
+                "readonly": false,
                 "type": "ApprovalStore"
               },
               "elicit": {
                 "optional": true,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -6325,30 +7025,37 @@
               },
               "expiresAt": {
                 "optional": true,
+                "readonly": false,
                 "type": "number"
               },
               "idempotencyKey": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "input": {
                 "optional": false,
+                "readonly": false,
                 "type": "I"
               },
               "message": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "mode": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"best-effort\" | \"fail-closed\""
               },
               "state": {
                 "optional": true,
+                "readonly": false,
                 "type": "{ issue(): string | Promise<string>; verify(value: string): boolean | Promise<boolean>; }"
               },
               "store": {
                 "optional": true,
+                "readonly": false,
                 "type": "IdempotencyStore"
               }
             },
@@ -6395,52 +7102,64 @@
             ],
             "union": [
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "allowed": {
                     "optional": false,
+                    "readonly": false,
                     "type": "false"
                   },
                   "result": {
                     "optional": false,
+                    "readonly": false,
                     "type": "InputRequiredResult"
                   },
                   "status": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"input_required\""
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "allowed": {
                     "optional": false,
+                    "readonly": false,
                     "type": "false"
                   },
                   "status": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"denied\" | \"unavailable\""
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "allowed": {
                     "optional": false,
+                    "readonly": false,
                     "type": "true"
                   },
                   "replayed": {
                     "optional": false,
+                    "readonly": false,
                     "type": "boolean"
                   },
                   "result": {
                     "optional": false,
+                    "readonly": false,
                     "type": "T"
                   },
                   "status": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"confirmed\""
                   }
                 }
@@ -6449,14 +7168,17 @@
           },
           "HostSignals": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "capabilities": {
                 "optional": false,
+                "readonly": false,
                 "type": "ClientCapabilities"
               },
               "identity": {
                 "optional": true,
+                "readonly": false,
                 "type": "HostIdentity"
               }
             },
@@ -6473,34 +7195,41 @@
               }
             ],
             "hasValue": true,
+            "indexSignatures": [],
             "isAbstract": false,
             "kind": "class",
             "methods": {},
             "properties": {
               "cause": {
                 "optional": true,
+                "readonly": false,
                 "type": "unknown"
               },
               "message": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "name": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "stack": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "status": {
                 "optional": false,
+                "readonly": true,
                 "type": "409"
               }
             },
             "staticMethods": {
               "captureStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -6525,6 +7254,7 @@
               },
               "prepareStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -6551,6 +7281,7 @@
             "staticProperties": {
               "stackTraceLimit": {
                 "optional": false,
+                "readonly": false,
                 "type": "number"
               }
             },
@@ -6558,10 +7289,12 @@
           },
           "IdempotencyStore": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "run": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -6600,10 +7333,12 @@
           },
           "LoopbackBridgeOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "callTool": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -6633,14 +7368,17 @@
               },
               "maxBodyBytes": {
                 "optional": true,
+                "readonly": false,
                 "type": "number"
               },
               "protocol": {
                 "optional": true,
+                "readonly": false,
                 "type": "\"http\" | \"https\""
               },
               "workspaceId": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               }
             },
@@ -6652,27 +7390,33 @@
             "typeParams": [],
             "union": [
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "error": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "ok": {
                     "optional": false,
+                    "readonly": false,
                     "type": "false"
                   },
                   "status": {
                     "optional": false,
+                    "readonly": false,
                     "type": "403 | 409"
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "ok": {
                     "optional": false,
+                    "readonly": false,
                     "type": "true"
                   }
                 }
@@ -6681,14 +7425,17 @@
           },
           "LoopbackOptions": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "protocol": {
                 "optional": true,
+                "readonly": false,
                 "type": "\"http\" | \"https\""
               },
               "workspaceId": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               }
             },
@@ -6696,22 +7443,27 @@
           },
           "LoopbackRequest": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "headers": {
                 "optional": false,
+                "readonly": false,
                 "type": "Readonly<Record<string, string | readonly string[] | undefined>>"
               },
               "headersDistinct": {
                 "optional": true,
+                "readonly": false,
                 "type": "Readonly<Record<string, string | readonly string[] | undefined>>"
               },
               "method": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "url": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               }
             },
@@ -6719,10 +7471,12 @@
           },
           "LoopbackResponse": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "end": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -6742,6 +7496,7 @@
               },
               "setHeader": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -6766,6 +7521,7 @@
               },
               "statusCode": {
                 "optional": false,
+                "readonly": false,
                 "type": "number"
               }
             },
@@ -6773,18 +7529,22 @@
           },
           "Progress": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "message": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "progress": {
                 "optional": false,
+                "readonly": false,
                 "type": "number"
               },
               "total": {
                 "optional": true,
+                "readonly": false,
                 "type": "number"
               }
             },
@@ -6792,18 +7552,22 @@
           },
           "ProgressNotification": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "jsonrpc": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"2.0\""
               },
               "method": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"notifications/progress\""
               },
               "params": {
                 "optional": false,
+                "readonly": false,
                 "type": "Progress & { progressToken: string | number; }"
               }
             },
@@ -6811,34 +7575,42 @@
           },
           "ProtocolContext": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "capabilities": {
                 "optional": false,
+                "readonly": true,
                 "type": "ClientCapabilities"
               },
               "clientInfo": {
                 "optional": true,
+                "readonly": true,
                 "type": "Implementation"
               },
               "expectedVersion": {
                 "optional": true,
+                "readonly": true,
                 "type": "string"
               },
               "inputResponses": {
                 "optional": true,
+                "readonly": true,
                 "type": "unknown"
               },
               "method": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "protocolVersion": {
                 "optional": false,
+                "readonly": true,
                 "type": "ProtocolVersion"
               },
               "requestState": {
                 "optional": true,
+                "readonly": true,
                 "type": "unknown"
               }
             },
@@ -6850,14 +7622,17 @@
             "typeParams": [],
             "union": [
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "id": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "match": {
                     "optional": false,
+                    "readonly": false,
                     "signatures": [
                       {
                         "asyncMode": "sync",
@@ -6877,19 +7652,23 @@
                   },
                   "tier": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"capability\" | \"host\""
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "id": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "tier": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"fallback\""
                   }
                 }
@@ -6898,34 +7677,42 @@
           },
           "Task": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "createdAt": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "lastUpdatedAt": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "pollIntervalMs": {
                 "optional": true,
+                "readonly": false,
                 "type": "number"
               },
               "status": {
                 "optional": false,
+                "readonly": false,
                 "type": "\"cancelled\" | \"completed\" | \"failed\" | \"input_required\" | \"working\""
               },
               "statusMessage": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "taskId": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "ttlMs": {
                 "optional": false,
+                "readonly": false,
                 "type": "null | number"
               }
             },
@@ -6937,145 +7724,180 @@
             "typeParams": [],
             "union": [
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "createdAt": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "error": {
                     "optional": false,
+                    "readonly": false,
                     "type": "{ code: number; message: string; data?: unknown; }"
                   },
                   "lastUpdatedAt": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "pollIntervalMs": {
                     "optional": true,
+                    "readonly": false,
                     "type": "number"
                   },
                   "status": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"failed\""
                   },
                   "statusMessage": {
                     "optional": true,
+                    "readonly": false,
                     "type": "string"
                   },
                   "taskId": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "ttlMs": {
                     "optional": false,
+                    "readonly": false,
                     "type": "null | number"
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "createdAt": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "inputRequests": {
                     "optional": false,
+                    "readonly": false,
                     "type": "Readonly<Record<string, unknown>>"
                   },
                   "lastUpdatedAt": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "pollIntervalMs": {
                     "optional": true,
+                    "readonly": false,
                     "type": "number"
                   },
                   "status": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"input_required\""
                   },
                   "statusMessage": {
                     "optional": true,
+                    "readonly": false,
                     "type": "string"
                   },
                   "taskId": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "ttlMs": {
                     "optional": false,
+                    "readonly": false,
                     "type": "null | number"
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "createdAt": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "lastUpdatedAt": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "pollIntervalMs": {
                     "optional": true,
+                    "readonly": false,
                     "type": "number"
                   },
                   "result": {
                     "optional": false,
+                    "readonly": false,
                     "type": "Readonly<Record<string, unknown>>"
                   },
                   "status": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"completed\""
                   },
                   "statusMessage": {
                     "optional": true,
+                    "readonly": false,
                     "type": "string"
                   },
                   "taskId": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "ttlMs": {
                     "optional": false,
+                    "readonly": false,
                     "type": "null | number"
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "createdAt": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "lastUpdatedAt": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "pollIntervalMs": {
                     "optional": true,
+                    "readonly": false,
                     "type": "number"
                   },
                   "status": {
                     "optional": false,
+                    "readonly": false,
                     "type": "\"cancelled\" | \"working\""
                   },
                   "statusMessage": {
                     "optional": true,
+                    "readonly": false,
                     "type": "string"
                   },
                   "taskId": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "ttlMs": {
                     "optional": false,
+                    "readonly": false,
                     "type": "null | number"
                   }
                 }
@@ -7084,10 +7906,12 @@
           },
           "TaskHooks": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "create": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -7107,6 +7931,7 @@
               },
               "tasks/cancel": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -7126,6 +7951,7 @@
               },
               "tasks/get": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -7145,6 +7971,7 @@
               },
               "tasks/update": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -7182,38 +8009,46 @@
               }
             ],
             "hasValue": true,
+            "indexSignatures": [],
             "isAbstract": false,
             "kind": "class",
             "methods": {},
             "properties": {
               "cause": {
                 "optional": true,
+                "readonly": false,
                 "type": "unknown"
               },
               "code": {
                 "optional": false,
+                "readonly": true,
                 "type": "-32022"
               },
               "data": {
                 "optional": false,
+                "readonly": true,
                 "type": "{ requested: string; supported: string[]; }"
               },
               "message": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "name": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "stack": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               }
             },
             "staticMethods": {
               "captureStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -7238,6 +8073,7 @@
               },
               "prepareStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -7264,6 +8100,7 @@
             "staticProperties": {
               "stackTraceLimit": {
                 "optional": false,
+                "readonly": false,
                 "type": "number"
               }
             },
@@ -7291,11 +8128,13 @@
               }
             ],
             "hasValue": true,
+            "indexSignatures": [],
             "isAbstract": false,
             "kind": "class",
             "methods": {
               "toRpcError": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -7311,48 +8150,59 @@
             "properties": {
               "cause": {
                 "optional": true,
+                "readonly": false,
                 "type": "unknown"
               },
               "code": {
                 "optional": false,
+                "readonly": true,
                 "type": "\"version_conflict\""
               },
               "currentVersion": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "data": {
                 "optional": false,
+                "readonly": true,
                 "type": "{ code: string; currentVersion: string; refreshRequired: boolean; }"
               },
               "expectedVersion": {
                 "optional": false,
+                "readonly": true,
                 "type": "string"
               },
               "message": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "name": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "refreshRequired": {
                 "optional": false,
+                "readonly": true,
                 "type": "true"
               },
               "stack": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "status": {
                 "optional": false,
+                "readonly": true,
                 "type": "409"
               }
             },
             "staticMethods": {
               "captureStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -7377,6 +8227,7 @@
               },
               "prepareStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -7403,6 +8254,7 @@
             "staticProperties": {
               "stackTraceLimit": {
                 "optional": false,
+                "readonly": false,
                 "type": "number"
               }
             },
@@ -7410,10 +8262,12 @@
           },
           "VersionStore": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "currentVersion": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -7433,6 +8287,7 @@
               },
               "transact": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "async",
@@ -7976,35 +8831,43 @@
             "typeParams": [],
             "union": [
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "body": {
                     "optional": true,
+                    "readonly": false,
                     "type": "string"
                   },
                   "build": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "script": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "style": {
                     "optional": true,
+                    "readonly": false,
                     "type": "string"
                   }
                 }
               },
               {
+                "indexSignatures": [],
                 "kind": "object",
                 "properties": {
                   "build": {
                     "optional": false,
+                    "readonly": false,
                     "type": "string"
                   },
                   "html": {
                     "optional": false,
+                    "readonly": false,
                     "type": "(() => string) | string"
                   }
                 }
@@ -8022,30 +8885,36 @@
               }
             ],
             "hasValue": true,
+            "indexSignatures": [],
             "isAbstract": false,
             "kind": "class",
             "methods": {},
             "properties": {
               "cause": {
                 "optional": true,
+                "readonly": false,
                 "type": "unknown"
               },
               "message": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "name": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               },
               "stack": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               }
             },
             "staticMethods": {
               "captureStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -8070,6 +8939,7 @@
               },
               "prepareStackTrace": {
                 "optional": false,
+                "readonly": false,
                 "signatures": [
                   {
                     "asyncMode": "sync",
@@ -8096,6 +8966,7 @@
             "staticProperties": {
               "stackTraceLimit": {
                 "optional": false,
+                "readonly": false,
                 "type": "number"
               }
             },
@@ -8103,18 +8974,22 @@
           },
           "DeepLinkState": {
             "hasValue": false,
+            "indexSignatures": [],
             "kind": "interface",
             "properties": {
               "params": {
                 "optional": true,
+                "readonly": false,
                 "type": "Record<string, string | number | boolean>"
               },
               "target": {
                 "optional": true,
+                "readonly": false,
                 "type": "string"
               },
               "view": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               }
             },
@@ -8266,10 +9141,12 @@
             "properties": {
               "precedence": {
                 "optional": false,
+                "readonly": false,
                 "type": "readonly [\"explicit\", \"host\", \"capability\", \"fallback\"]"
               },
               "profiles": {
                 "optional": false,
+                "readonly": false,
                 "type": "HostProfile[]"
               }
             },
@@ -8281,30 +9158,37 @@
             "properties": {
               "call": {
                 "optional": false,
+                "readonly": false,
                 "type": "StatelessRequest"
               },
               "discover": {
                 "optional": false,
+                "readonly": false,
                 "type": "StatelessRequest & { method: \"server/discover\"; }"
               },
               "discoverResult": {
                 "optional": false,
+                "readonly": false,
                 "type": "DiscoverResult"
               },
               "initialize": {
                 "optional": false,
+                "readonly": false,
                 "type": "InitializeRequest"
               },
               "initializeResult": {
                 "optional": false,
+                "readonly": false,
                 "type": "InitializeResult"
               },
               "inputRequired": {
                 "optional": false,
+                "readonly": false,
                 "type": "InputRequiredResult"
               },
               "retry": {
                 "optional": false,
+                "readonly": false,
                 "type": "StatelessRequest"
               }
             },
@@ -8316,18 +9200,22 @@
             "properties": {
               "cspCases": {
                 "optional": false,
+                "readonly": false,
                 "type": "CspCase[]"
               },
               "maxResourceBytes": {
                 "optional": false,
+                "readonly": false,
                 "type": "number"
               },
               "maxToolResultBytes": {
                 "optional": false,
+                "readonly": false,
                 "type": "number"
               },
               "mimeType": {
                 "optional": false,
+                "readonly": false,
                 "type": "string"
               }
             },

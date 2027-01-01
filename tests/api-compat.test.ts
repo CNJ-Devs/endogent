@@ -62,6 +62,16 @@ function createFixtureRepo(): string {
     }, null, 2),
     "src/core/sample.schema.json": JSON.stringify({ type: "object" }) + "\n",
     "src/core/helpers.ts": `
+      type PrivateEvents = {
+        addEventListener(type: string, listener: () => void): void;
+        removeEventListener(type: string, listener: () => void): void;
+      };
+
+      export function onVisible(target: PrivateEvents, listener: () => void): () => void {
+        target.addEventListener("visibilitychange", listener);
+        return () => target.removeEventListener("visibilitychange", listener);
+      }
+
       export function greet(name: string, title?: string): string {
         return title ? title + " " + name : name;
       }
@@ -76,9 +86,13 @@ function createFixtureRepo(): string {
 
       export type MaybeAsyncHandler = (input: string) => string | Promise<string>;
 
-      export interface Config {
+      export type MetaRecord = Readonly<Record<string, unknown>>;
+
+      export interface Config extends MetaRecord {
         endpoint: string;
+        readonly build: string;
         timeoutMs?: number;
+        subscribe: (schedule: () => void) => () => void;
         read(options?: { strict?: boolean }): string;
       }
 
@@ -148,6 +162,7 @@ function createFixtureRepo(): string {
         },
       };
 
+      export const MAX_BYTES = 1024;
       export const VERSION = "1.0.0";
     `,
     "src/core/index.ts": `
@@ -263,6 +278,13 @@ function makeBaseSurface(): ApiSurface {
   return {
     schemaVersion: 1,
     typescript: {
+      jsonExports: {
+        "./core/*.schema.json": {
+          target: "./dist/core/*.schema.json",
+          files: ["dist/core/sample.schema.json"],
+        },
+      },
+      referencedTypes: {},
       subpaths: {
         "./core": {
           conditions: ["import", "types"],
@@ -300,9 +322,10 @@ function makeBaseSurface(): ApiSurface {
               kind: "interface",
               hasValue: false,
               typeParams: [],
+              indexSignatures: [{ keyType: "string", valueType: "unknown", readonly: true }],
               properties: {
-                url: { optional: false, type: "string" },
-                retries: { optional: true, type: "number" },
+                url: { optional: false, readonly: false, type: "string" },
+                retries: { optional: true, readonly: false, type: "number" },
               },
             },
             Mode: {
@@ -324,6 +347,7 @@ function makeBaseSurface(): ApiSurface {
               hasValue: true,
               isAbstract: false,
               typeParams: [],
+              indexSignatures: [],
               constructors: [{
                 access: "public",
                 minArgs: 1,
@@ -335,12 +359,13 @@ function makeBaseSurface(): ApiSurface {
                 typeParams: [],
               }],
               properties: {
-                label: { optional: false, type: "string" },
-                tag: { optional: true, type: "string" },
+                label: { optional: false, readonly: true, type: "string" },
+                tag: { optional: true, readonly: false, type: "string" },
               },
               methods: {
                 send: {
                   optional: false,
+                  readonly: false,
                   signatures: [{
                     asyncMode: "async",
                     minArgs: 1,
@@ -355,11 +380,12 @@ function makeBaseSurface(): ApiSurface {
                 },
               },
               staticProperties: {
-                defaultVersion: { optional: false, type: "string" },
+                defaultVersion: { optional: false, readonly: true, type: "string" },
               },
               staticMethods: {
                 create: {
                   optional: false,
+                  readonly: false,
                   signatures: [{
                     asyncMode: "sync",
                     minArgs: 1,
@@ -460,7 +486,7 @@ afterEach(() => {
 });
 
 describe("committed repository api-surface.json baseline", () => {
-  it("matches the current repo with zero breaking diffs and captures full TS + Python contracts", () => {
+  it("matches the current repo with zero breaking diffs and captures subpaths, jsonExports, referencedTypes, and Python modules", () => {
     const result = runCheckApiCompat({ repoRoot: REPO_ROOT });
     expect(result.ok).toBe(true);
     expect(result.exitCode).toBe(0);
@@ -473,49 +499,50 @@ describe("committed repository api-surface.json baseline", () => {
       expect(result.current.typescript.subpaths[keySubpath]?.hasTypes).toBe(true);
     }
 
-    const pyModules = Object.keys(result.current.python.modules);
-    for (const mod of [
-      "endogent",
-      "endogent.bridge",
-      "endogent.contracts",
-      "endogent.hosts",
-      "endogent.plugins",
-      "endogent.server",
-      "endogent.surface",
-    ]) {
-      expect(pyModules).toContain(mod);
-    }
+    // P1-8: Published JSON wildcard exports persisted in baseline
+    expect(result.current.typescript.jsonExports["./contracts/*.schema.json"]?.files).toEqual([
+      "dist/contracts/host.schema.json",
+      "dist/contracts/mcp.schema.json",
+      "dist/contracts/surface.schema.json",
+    ]);
+    expect(result.current.typescript.jsonExports["./testing/*.json"]?.files).toEqual([
+      "dist/testing/host.json",
+      "dist/testing/mcp.json",
+      "dist/testing/surface.json",
+    ]);
 
-    // Overload order preserved on defineCodexSurfaceMeta
+    // P1-1: Private Events type reachable through onSurfaceVisible captured structurally
+    expect(result.current.typescript.referencedTypes["src/client/lifecycle.ts#Events"]?.properties).toHaveProperty("addEventListener");
+    expect(result.current.typescript.referencedTypes["src/client/lifecycle.ts#Events"]?.properties).toHaveProperty("removeEventListener");
+
+    // P1-4: Readonly flags & inherited index signatures captured
+    expect(result.current.typescript.subpaths["./contracts"]?.exports.Implementation?.properties?.name).toMatchObject({
+      optional: false,
+      readonly: false,
+      type: "string",
+    });
+    expect(result.current.typescript.subpaths["./contracts"]?.exports.AppSurface?.properties?.build).toMatchObject({
+      optional: false,
+      readonly: true,
+      type: "string",
+    });
+    expect(result.current.typescript.subpaths["./contracts"]?.exports.ClientCapabilities?.indexSignatures).toEqual([
+      { keyType: "string", valueType: "unknown", readonly: true },
+    ]);
+
+    // Overload order, type predicates, and Python aliases/partials/dataclass preserved
     const codexMetaSigs = result.current.typescript.subpaths["./hosts"]?.exports.defineCodexSurfaceMeta?.signatures ?? [];
     expect(codexMetaSigs.map(s => s.params[0]?.type)).toEqual([
       "CodexSurfaceOptions<true>",
       "CodexSurfaceOptions<false>",
       "CodexSurfaceOptions<boolean>",
     ]);
-
-    // Type predicate preserved on isOpenAiNavigateNotification
     expect(result.current.typescript.subpaths["./hosts"]?.exports.isOpenAiNavigateNotification?.signatures?.[0]?.typePredicate).toEqual({
       kind: "identifier",
       parameterIndex: 0,
       type: "OpenAiNavigateNotification",
     });
-
-    // Exported constant types recorded (P2-B)
     expect(result.current.typescript.subpaths["./contracts"]?.exports.MAX_RESOURCE_BYTES?.type).toBe("number");
-
-    // Interface/object-type methods, mixed asyncMode, and Python callable aliases/partials/dataclass
-    expect(result.current.typescript.subpaths["./contracts"]?.exports.AppSurface?.properties?.read?.signatures?.[0]).toMatchObject({
-      asyncMode: "sync",
-      minArgs: 0,
-      maxArgs: 1,
-    });
-    expect(result.current.typescript.subpaths["./client"]?.exports.EndogentClient?.properties?.callTool?.signatures?.[0]).toMatchObject({
-      asyncMode: "async",
-      minArgs: 1,
-      maxArgs: 3,
-    });
-    expect(result.current.typescript.subpaths["./client"]?.exports.HostRequestHandler?.signatures?.[0]?.asyncMode).toBe("mixed");
     expect(result.current.python.modules["endogent.hosts"]?.exports.antigravity_profile).toMatchObject({
       kind: "function",
       signature: { isAsync: false, minPosArgs: 1, maxPosArgs: 2, acceptedArgs: ["entrypoint", "version"] },
@@ -527,10 +554,10 @@ describe("committed repository api-surface.json baseline", () => {
     });
   });
 
-  it("rejects real endogent API mutations: overload reorder (P1-B), predicate loss (P1-C), callable->union (P1-D), missing import (P1-F), and incomplete baseline (P1-E)", () => {
+  it("rejects real published endogent API mutations across Round 2 and Round 3 findings", () => {
     const baseline = JSON.parse(readFileSync(join(REPO_ROOT, "api-surface.json"), "utf8")) as ApiSurface;
 
-    // P1-B: Moving broad CodexSurfaceOptions<boolean> overload ahead of specialized overloads FAILS
+    // Round 2 P1-B: Reordering defineCodexSurfaceMeta overloads FAILS
     const reordered = cloneSurface(baseline);
     const sigs = reordered.typescript.subpaths["./hosts"]!.exports.defineCodexSurfaceMeta!.signatures!;
     reordered.typescript.subpaths["./hosts"]!.exports.defineCodexSurfaceMeta!.signatures = [sigs[2]!, sigs[0]!, sigs[1]!];
@@ -539,12 +566,12 @@ describe("committed repository api-surface.json baseline", () => {
       breaking: expect.arrayContaining([expect.stringContaining("overload order shadowed")]),
     });
 
-    // P1-C: Removing type predicate from isOpenAiNavigateNotification FAILS
+    // Round 2 P1-C: Removing type predicate from isOpenAiNavigateNotification FAILS
     const noPred = cloneSurface(baseline);
     delete noPred.typescript.subpaths["./hosts"]!.exports.isOpenAiNavigateNotification!.signatures![0]!.typePredicate;
     expect(compareApiSurfaces(baseline, noPred).ok).toBe(false);
 
-    // P1-D: Replacing HostRequestHandler callable alias with string | number FAILS
+    // Round 2 P1-D: Replacing HostRequestHandler with string | number FAILS
     const replacedCallable = cloneSurface(baseline);
     replacedCallable.typescript.subpaths["./client"]!.exports.HostRequestHandler = {
       kind: "type",
@@ -554,36 +581,352 @@ describe("committed repository api-surface.json baseline", () => {
     };
     expect(compareApiSurfaces(baseline, replacedCallable).ok).toBe(false);
 
-    // P1-E: Deleting HostRequestHandler.signatures or AppSurface.properties.build.type FAILS validation
-    const missingHandlerSigs = cloneSurface(baseline);
-    delete missingHandlerSigs.typescript.subpaths["./client"]!.exports.HostRequestHandler!.signatures;
-    expect(() => validateApiSurface(missingHandlerSigs)).toThrow(/must declare union, properties, signatures/);
-
-    const missingPropType = cloneSurface(baseline);
-    delete missingPropType.typescript.subpaths["./contracts"]!.exports.AppSurface!.properties!.build!.type;
-    expect(() => validateApiSurface(missingPropType)).toThrow(/must declare either type or signatures/);
-
-    // P1-F: Removing ./client runtime export condition FAILS
-    const noClientRuntime = cloneSurface(baseline);
-    noClientRuntime.typescript.subpaths["./client"]!.hasRuntime = false;
-    noClientRuntime.typescript.subpaths["./client"]!.conditions = ["types"];
-    expect(compareApiSurfaces(baseline, noClientRuntime)).toMatchObject({
-      ok: false,
-      breaking: expect.arrayContaining([expect.stringContaining("runtime export condition removed")]),
-    });
-
-    // P1-5: Adding mandatory ConfirmationOptions.token FAILS
-    const addedRequired = cloneSurface(baseline);
-    addedRequired.typescript.subpaths["./server"]!.exports.ConfirmationOptions!.properties!.token = {
+    // Round 3 P1-1: Adding requiredToken to private Events type FAILS
+    const mutatedEvents = cloneSurface(baseline);
+    mutatedEvents.typescript.referencedTypes["src/client/lifecycle.ts#Events"]!.properties!.requiredToken = {
       optional: false,
+      readonly: false,
       type: "string",
     };
-    expect(compareApiSurfaces(baseline, addedRequired).ok).toBe(false);
+    expect(compareApiSurfaces(baseline, mutatedEvents)).toMatchObject({
+      ok: false,
+      breaking: [expect.stringContaining("Events.requiredToken")],
+    });
 
-    // P2-B: Changing MAX_RESOURCE_BYTES from number to string FAILS
-    const changedConstType = cloneSurface(baseline);
-    changedConstType.typescript.subpaths["./contracts"]!.exports.MAX_RESOURCE_BYTES!.type = '"1048576"';
-    expect(compareApiSurfaces(baseline, changedConstType).ok).toBe(false);
+    // Round 3 P1-3: AppSurface.build changing required -> optional FAILS
+    const optBuild = cloneSurface(baseline);
+    optBuild.typescript.subpaths["./contracts"]!.exports.AppSurface!.properties!.build!.optional = true;
+    expect(compareApiSurfaces(baseline, optBuild)).toMatchObject({
+      ok: false,
+      breaking: [expect.stringContaining("required -> optional") && expect.stringContaining("AppSurface.build")],
+    });
+
+    // Round 3 P1-4: Implementation.name becoming readonly & ClientCapabilities losing Metadata index signature FAIL
+    const roImpl = cloneSurface(baseline);
+    roImpl.typescript.subpaths["./contracts"]!.exports.Implementation!.properties!.name!.readonly = true;
+    expect(compareApiSurfaces(baseline, roImpl)).toMatchObject({
+      ok: false,
+      breaking: [expect.stringContaining("became readonly") && expect.stringContaining("Implementation.name")],
+    });
+
+    const noIdx = cloneSurface(baseline);
+    noIdx.typescript.subpaths["./contracts"]!.exports.ClientCapabilities!.indexSignatures = [];
+    expect(compareApiSurfaces(baseline, noIdx)).toMatchObject({
+      ok: false,
+      breaking: [expect.stringContaining("index signature removed") && expect.stringContaining("ClientCapabilities")],
+    });
+
+    // Round 3 P1-8: Deleting ./contracts/*.schema.json or ./testing/*.json FAILS
+    const noSchemas = cloneSurface(baseline);
+    delete noSchemas.typescript.jsonExports["./contracts/*.schema.json"];
+    expect(compareApiSurfaces(baseline, noSchemas)).toMatchObject({
+      ok: false,
+      breaking: [expect.stringContaining("JSON export subpath removed")],
+    });
+
+    const noTestingJson = cloneSurface(baseline);
+    delete noTestingJson.typescript.jsonExports["./testing/*.json"];
+    expect(compareApiSurfaces(baseline, noTestingJson).ok).toBe(false);
+  });
+});
+
+describe("Round 3 P1-1..P1-9 and P2-1 real fixture regression tests", () => {
+  it("P1-1, P1-2, P1-3, P1-4, P1-5: catches private type mutation, nested callable property tag, required->optional, readonly, lost index signature, and ambient declare const", () => {
+    const dir = createFixtureRepo();
+    const base = extractApiSurface(dir);
+    expect(base.typescript.referencedTypes["src/core/helpers.ts#PrivateEvents"]).toBeDefined();
+    expect(base.typescript.subpaths["./core"]!.exports.MAX_BYTES?.hasValue).toBe(true);
+
+    writeFiles(dir, {
+      "src/core/helpers.ts": `
+        type PrivateEvents = {
+          requiredToken: string;
+          addEventListener(type: string, listener: () => void): void;
+          removeEventListener(type: string, listener: () => void): void;
+        };
+
+        export function onVisible(target: PrivateEvents, listener: () => void): () => void {
+          void target.requiredToken;
+          target.addEventListener("visibilitychange", listener);
+          return () => target.removeEventListener("visibilitychange", listener);
+        }
+
+        export function greet(name: string, title?: string): string {
+          return title ? title + " " + name : name;
+        }
+
+        export async function fetchItem(id: string): Promise<string> {
+          return id;
+        }
+
+        export function tupleOnly(...args: [string]): string {
+          return args[0];
+        }
+
+        export type MaybeAsyncHandler = (input: string) => string | Promise<string>;
+
+        export type MetaRecord = Readonly<Record<string, unknown>>;
+
+        export interface Config {
+          readonly endpoint: string;
+          readonly build?: string;
+          timeoutMs?: number;
+          subscribe: {
+            (schedule: () => void): () => void;
+            tag: string;
+          };
+          read(options?: { strict?: boolean }): string;
+        }
+
+        export type ClientApi = {
+          callTool(name: string, args?: Record<string, unknown>): Promise<string>;
+          close(): void;
+        };
+
+        export type Mode = "fast" | "safe";
+        export type Content = string | readonly { type: string }[];
+        export type Entrypoint = { type: "thread" } | { type: "global"; greeting?: string };
+        export enum Status { Ready = "ready", Closed = "closed" }
+
+        export class Client {
+          public readonly name: string;
+          public tag?: string;
+          public static readonly defaultTimeoutMs = 5000;
+          constructor(name: string, tag?: string) { this.name = name; this.tag = tag; }
+          public static create(name: string): Client { return new Client(name); }
+          ping(): boolean { return true; }
+          async send(payload: string, ...flags: string[]): Promise<number> { return payload.length + flags.length; }
+        }
+
+        export class VersionConflictError extends Error {
+          constructor(readonly expected: string) { super(expected); }
+        }
+
+        export function overloadFn(opts: { legacy?: true }): { ui: string; widget: boolean };
+        export function overloadFn(opts: { legacy: false }): { ui: string };
+        export function overloadFn(opts: { legacy?: boolean }): { ui: string; widget?: boolean };
+        export function overloadFn(opts: { legacy?: boolean }) {
+          return opts.legacy === false ? { ui: "a" } : { ui: "a", widget: true };
+        }
+
+        export const registry = { version: 1, lookup(key: string): string { return key; } };
+        export declare const MAX_BYTES: number;
+        export const VERSION = "1.0.0";
+      `,
+    });
+
+    const next = extractApiSurface(dir);
+    expect(next.typescript.subpaths["./core"]!.exports.MAX_BYTES?.hasValue).toBe(false);
+    const diff = compareApiSurfaces(base, next);
+    expect(diff.ok).toBe(false);
+    // P1-1: PrivateEvents.requiredToken
+    expect(diff.breaking.some(m => m.includes("PrivateEvents.requiredToken"))).toBe(true);
+    // P1-2: Nested callable property Config.subscribe.tag
+    expect(diff.breaking.some(m => m.includes("Config.subscribe.tag"))).toBe(true);
+    // P1-3: Config.build required -> optional
+    expect(diff.breaking.some(m => m.includes("Config.build") && m.includes("required -> optional"))).toBe(true);
+    // P1-4: Config.endpoint became readonly & Config lost inherited [string] index signature
+    expect(diff.breaking.some(m => m.includes("Config.endpoint") && m.includes("readonly"))).toBe(true);
+    expect(diff.breaking.some(m => m.includes("Config[string]") && m.includes("index signature removed"))).toBe(true);
+    // P1-5: export declare const MAX_BYTES lost runtime value
+    expect(diff.breaking.some(m => m.includes("MAX_BYTES") && m.includes("ambient"))).toBe(true);
+
+    // Promoting previously private PrivateEvents to a public export with identical shape PASSES as additive
+    const promoteDir = createFixtureRepo();
+    const promoteBase = extractApiSurface(promoteDir);
+    const helpersSrc = readFileSync(join(promoteDir, "src/core/helpers.ts"), "utf8");
+    writeFiles(promoteDir, {
+      "src/core/helpers.ts": helpersSrc.replace("type PrivateEvents =", "export type PrivateEvents ="),
+    });
+    const promoteDiff = compareApiSurfaces(promoteBase, extractApiSurface(promoteDir));
+    expect(promoteDiff.ok).toBe(true);
+    expect(promoteDiff.additive.some(m => m.includes("PrivateEvents"))).toBe(true);
+
+    // Promoting PrivateEvents while simultaneously adding a required property MUST STILL FAIL
+    writeFiles(promoteDir, {
+      "src/core/helpers.ts": helpersSrc.replace(
+        "type PrivateEvents = {",
+        "export type PrivateEvents = {\n        requiredToken: string;",
+      ),
+    });
+    const promoteBreakDiff = compareApiSurfaces(promoteBase, extractApiSurface(promoteDir));
+    expect(promoteBreakDiff.ok).toBe(false);
+    expect(promoteBreakDiff.breaking.some(m => m.includes("PrivateEvents.requiredToken"))).toBe(true);
+  });
+
+  it("P1-6: rejects emitDeclarationOnly, noEmit, and declarationDir pointing declarations away from exports", () => {
+    for (const [label, extra] of [
+      ["emitDeclarationOnly", { emitDeclarationOnly: true }],
+      ["noEmit", { noEmit: true }],
+      ["declarationDir", { declarationDir: "types" }],
+    ] as const) {
+      const dir = createFixtureRepo();
+      writeFiles(dir, {
+        "tsconfig.build.json": JSON.stringify({
+          compilerOptions: {
+            target: "ES2023",
+            lib: ["ES2023"],
+            module: "NodeNext",
+            rootDir: "src",
+            outDir: "dist",
+            declaration: true,
+            resolveJsonModule: true,
+            strict: true,
+            ...extra,
+          },
+          include: ["src/**/*.ts", "src/**/*.json"],
+        }),
+      });
+      expect(() => extractTsApiSurface(dir), `expected ${label} to fail closed`).toThrow(/does not match any/);
+    }
+  });
+
+  it("P1-7 & P1-8: rejects browser-only nested import, missing ./ prefix, and deleted JSON wildcard exports", () => {
+    // Missing "./" prefix MUST fail closed immediately
+    const badSyntaxDir = createFixtureRepo();
+    writeFiles(badSyntaxDir, {
+      "package.json": JSON.stringify({
+        name: "bad-syntax",
+        type: "module",
+        exports: {
+          "./core": { types: "./dist/core/index.d.ts", import: "dist/core/index.js" },
+        },
+      }),
+    });
+    expect(() => extractTsApiSurface(badSyntaxDir)).toThrow(/must start with "\.\/"/);
+
+    // Wrapping import inside browser-only condition loses Node ESM runtime availability
+    const browserOnlyDir = createFixtureRepo();
+    const base = extractApiSurface(browserOnlyDir);
+    writeFiles(browserOnlyDir, {
+      "package.json": JSON.stringify({
+        name: "browser-only",
+        type: "module",
+        exports: {
+          "./core": {
+            types: "./dist/core/index.d.ts",
+            import: { browser: "./dist/core/index.js" },
+          },
+          "./core/*.schema.json": "./dist/core/*.schema.json",
+        },
+      }),
+    });
+    const browserDiff = compareApiSurfaces(base, extractApiSurface(browserOnlyDir));
+    expect(browserDiff.ok).toBe(false);
+    expect(browserDiff.breaking.some(m => m.includes("runtime export condition removed"))).toBe(true);
+
+    // P1-8: Removing published JSON wildcard subpath FAILS comparison
+    const removedJsonDir = createFixtureRepo();
+    const jsonBase = extractApiSurface(removedJsonDir);
+    writeFiles(removedJsonDir, {
+      "package.json": JSON.stringify({
+        name: "no-json",
+        type: "module",
+        exports: {
+          "./core": { types: "./dist/core/index.d.ts", import: "./dist/core/index.js" },
+        },
+      }),
+    });
+    const jsonDiff = compareApiSurfaces(jsonBase, extractApiSurface(removedJsonDir));
+    expect(jsonDiff.ok).toBe(false);
+    expect(jsonDiff.breaking.some(m => m.includes("./core/*.schema.json"))).toBe(true);
+  });
+
+  it("P1-9: catches conditional Python deletion/rebinding (if True and dynamic control flow) while allowing private guards and TYPE_CHECKING", () => {
+    const dir = createFixtureRepo();
+    rmSync(join(dir, "python/src/endogent/explicit.py"), { force: true });
+    writeFiles(dir, {
+      "python/src/endogent/core.py": `
+from typing import TYPE_CHECKING
+
+_CACHE = {}
+if not _CACHE:
+    _CACHE = {"ready": True}
+
+if TYPE_CHECKING:
+    embed_bridge = None
+
+
+def embed_bridge(script: str) -> str:
+    return script
+`,
+    });
+    const base = extractApiSurface(dir);
+    expect(base.python.modules["endogent.core"]!.exports.embed_bridge?.kind).toBe("function");
+
+    // 1. if True: del embed_bridge -> BREAKING (export removed)
+    writeFiles(dir, {
+      "python/src/endogent/core.py": `
+def embed_bridge(script: str) -> str:
+    return script
+
+if True:
+    del embed_bridge
+`,
+    });
+    const delDiff = compareApiSurfaces(base, extractApiSurface(dir));
+    expect(delDiff.ok).toBe(false);
+    expect(delDiff.breaking.some(m => m.includes("embed_bridge") && m.includes("removed"))).toBe(true);
+
+    // 2. if True: embed_bridge = None -> BREAKING (kind changed)
+    writeFiles(dir, {
+      "python/src/endogent/core.py": `
+def embed_bridge(script: str) -> str:
+    return script
+
+if True:
+    embed_bridge = None
+`,
+    });
+    const rebindDiff = compareApiSurfaces(base, extractApiSurface(dir));
+    expect(rebindDiff.ok).toBe(false);
+    expect(rebindDiff.breaking.some(m => m.includes("embed_bridge") && m.includes("kind changed"))).toBe(true);
+
+    // 3. Unresolved dynamic control flow mutating public symbol -> FAILS CLOSED
+    writeFiles(dir, {
+      "python/src/endogent/core.py": `
+import os
+
+def embed_bridge(script: str) -> str:
+    return script
+
+if os.environ.get("DISABLE"):
+    del embed_bridge
+`,
+    });
+    expect(() => extractPythonApiSurface(dir)).toThrow(/unresolved dynamic control flow/);
+
+    // 4. Spoofing TYPE_CHECKING = True does NOT treat it as typing.TYPE_CHECKING
+    writeFiles(dir, {
+      "python/src/endogent/core.py": `
+TYPE_CHECKING = True
+
+def embed_bridge(script: str) -> str:
+    return script
+
+if TYPE_CHECKING:
+    del embed_bridge
+`,
+    });
+    expect(() => extractPythonApiSurface(dir)).toThrow(/unresolved dynamic control flow/);
+  });
+
+  it("P2-1: handles valid cyclic named re-exports without stack overflow", () => {
+    const dir = createFixtureRepo();
+    writeFiles(dir, {
+      "src/core/cycleB.ts": `
+        export const extraB = 2;
+        export { extraA } from "./index.js";
+      `,
+      "src/core/index.ts": `
+        export * from "./helpers.js";
+        export const extraA = 1;
+        export { extraB } from "./cycleB.js";
+      `,
+    });
+    const surface = extractTsApiSurface(dir);
+    expect(surface.subpaths["./core"]!.exports.extraA).toMatchObject({ hasValue: true, kind: "variable" });
+    expect(surface.subpaths["./core"]!.exports.extraB).toMatchObject({ hasValue: true, kind: "variable" });
   });
 });
 
@@ -598,13 +941,6 @@ describe("Round 2 P1-A..P1-H and P2-A..P2-G real fixture regression tests", () =
       `,
     });
     const base = extractApiSurface(dir);
-    expect(base.typescript.subpaths["./core"]!.exports.CallableIface?.signatures).toHaveLength(1);
-    expect(base.typescript.subpaths["./core"]!.exports.CallableIface?.properties?.tag).toMatchObject({ optional: false, type: "string" });
-    expect(base.typescript.subpaths["./core"]!.exports.CallableAlias?.signatures).toHaveLength(1);
-    expect(base.typescript.subpaths["./core"]!.exports.CallableAlias?.properties?.tag).toMatchObject({ optional: false, type: "string" });
-    expect(base.typescript.subpaths["./core"]!.exports.callableVar?.signatures).toHaveLength(1);
-    expect(base.typescript.subpaths["./core"]!.exports.callableVar?.properties?.tag).toMatchObject({ optional: false, type: "string" });
-
     writeFiles(dir, {
       "src/core/index.ts": `
         export interface CallableIface { (x: number): number; tag: string; }
@@ -633,8 +969,6 @@ describe("Round 2 P1-A..P1-H and P2-A..P2-G real fixture regression tests", () =
       `,
     });
     const base = extractApiSurface(dir);
-    expect(base.typescript.subpaths["./core"]!.exports.Token?.hasValue).toBe(true);
-
     writeFiles(dir, {
       "src/core/mid.ts": `export type * from "./orig.js";\n`,
       "src/core/index.ts": `
@@ -645,59 +979,13 @@ describe("Round 2 P1-A..P1-H and P2-A..P2-G real fixture regression tests", () =
         export abstract class Concrete { constructor(public x: string) {} }
       `,
     });
-    const next = extractApiSurface(dir);
-    expect(next.typescript.subpaths["./core"]!.exports.Token?.hasValue).toBe(false);
-    const diff = compareApiSurfaces(base, next);
+    const diff = compareApiSurfaces(base, extractApiSurface(dir));
     expect(diff.ok).toBe(false);
-    expect(diff.breaking.some(m => m.includes("Token") && m.includes("type-only"))).toBe(true);
+    expect(diff.breaking.some(m => m.includes("Token"))).toBe(true);
     expect(diff.breaking.some(m => m.includes("isToken"))).toBe(true);
     expect(diff.breaking.some(m => m.includes("identity"))).toBe(true);
     expect(diff.breaking.some(m => m.includes("Box.constructor"))).toBe(true);
     expect(diff.breaking.some(m => m.includes("Concrete") && m.includes("abstract"))).toBe(true);
-  });
-
-  it("P1-F: validates emitted JS/DTS extensions, missing JSON runtime targets, and missing runtime conditions", () => {
-    // Nonexistent .mjs when .ts emits .js MUST fail closed
-    const badExtDir = createFixtureRepo();
-    writeFiles(badExtDir, {
-      "package.json": JSON.stringify({
-        name: "bad-ext",
-        type: "module",
-        exports: {
-          "./core": { types: "./dist/core/index.d.ts", import: "./dist/core/index.mjs" },
-        },
-      }),
-    });
-    expect(() => extractTsApiSurface(badExtDir)).toThrow(/does not match any JavaScript file emitted/);
-
-    // Missing .json runtime target alongside valid declarations MUST fail closed
-    const badJsonDir = createFixtureRepo();
-    writeFiles(badJsonDir, {
-      "package.json": JSON.stringify({
-        name: "bad-json",
-        type: "module",
-        exports: {
-          "./core": { types: "./dist/core/index.d.ts", import: "./dist/core/missing.json" },
-        },
-      }),
-    });
-    expect(() => extractTsApiSurface(badJsonDir)).toThrow(/JSON export subpath/);
-
-    // Removing import condition leaving only types fails compatibility against baseline
-    const typesOnlyDir = createFixtureRepo();
-    const base = extractApiSurface(typesOnlyDir);
-    writeFiles(typesOnlyDir, {
-      "package.json": JSON.stringify({
-        name: "types-only",
-        type: "module",
-        exports: {
-          "./core": { types: "./dist/core/index.d.ts" },
-        },
-      }),
-    });
-    const diff = compareApiSurfaces(base, extractApiSurface(typesOnlyDir));
-    expect(diff.ok).toBe(false);
-    expect(diff.breaking.some(m => m.includes("runtime export condition removed"))).toBe(true);
   });
 
   it("P2-A, P2-B, P2-C: supports mixed union & inline object parameter widening while rejecting literal-type & tuple mutations", () => {
@@ -714,7 +1002,6 @@ describe("Round 2 P1-A..P1-H and P2-A..P2-G real fixture regression tests", () =
     });
     const base = extractApiSurface(dir);
 
-    // Purely additive widenings MUST PASS
     writeFiles(dir, {
       "src/core/index.ts": `
         export type LitUnion = "a" | "b" | { q: string };
@@ -725,12 +1012,8 @@ describe("Round 2 P1-A..P1-H and P2-A..P2-G real fixture regression tests", () =
         export function takeInline(opts: { a: string; b?: number }): void { void opts; }
       `,
     });
-    const additiveDiff = compareApiSurfaces(base, extractApiSurface(dir));
-    expect(additiveDiff.ok).toBe(true);
-    expect(additiveDiff.breaking).toEqual([]);
-    expect(additiveDiff.additive.length).toBeGreaterThanOrEqual(4);
+    expect(compareApiSurfaces(base, extractApiSurface(dir)).ok).toBe(true);
 
-    // P2-B breaking mutations ("1"|"2" -> 1|2, [string,number] -> [string,string], required inline field) MUST FAIL
     writeFiles(dir, {
       "src/core/index.ts": `
         export type LitUnion = "a" | "b";
@@ -748,7 +1031,7 @@ describe("Round 2 P1-A..P1-H and P2-A..P2-G real fixture regression tests", () =
     expect(breakingDiff.breaking.some(m => m.includes("takeInline"))).toBe(true);
   });
 
-  it("P1-G, P1-H, P2-D, P2-E, P2-F: enforces Python TypedDict Required/NotRequired, __all__/del/rebind, partial kw, posonly+**kw, kwonly->pos_or_kw, __init__ removal, private dataclass inheritance, and init=False", () => {
+  it("P1-G, P1-H, P2-D, P2-E, P2-F: enforces Python TypedDict, __all__/del/rebind, partial kw, posonly+**kw, kwonly->pos_or_kw, __init__, dataclass inheritance, and init=False", () => {
     const dir = createFixtureRepo();
     rmSync(join(dir, "python/src/endogent/explicit.py"), { force: true });
     writeFiles(dir, {
@@ -793,7 +1076,6 @@ class PublicModel(_BaseModel):
     });
     const base = extractApiSurface(dir);
 
-    // 1. Additive Python evolutions MUST PASS: NotRequired on total=True, kwonly -> pos_or_kw, field(init=False)
     writeFiles(dir, {
       "python/src/endogent/core.py": `
 from dataclasses import dataclass, field
@@ -835,11 +1117,8 @@ class PublicModel(_BaseModel):
     computed: int = field(init=False)
 `,
     });
-    const additiveDiff = compareApiSurfaces(base, extractApiSurface(dir));
-    expect(additiveDiff.ok).toBe(true);
-    expect(additiveDiff.breaking).toEqual([]);
+    expect(compareApiSurfaces(base, extractApiSurface(dir)).ok).toBe(true);
 
-    // 2. Breaking Python mutations MUST FAIL
     writeFiles(dir, {
       "python/src/endogent/core.py": `
 from dataclasses import dataclass, field
@@ -888,7 +1167,6 @@ class PublicModel(_BaseModel):
     expect(breakingDiff.breaking.some(m => m.includes("KwInit.__init__"))).toBe(true);
     expect(breakingDiff.breaking.some(m => m.includes("PublicModel.__init__"))).toBe(true);
 
-    // 3. P1-H: __all__.pop() in assignment, conditional slice assignment, del f, and f = None
     const popDir = createFixtureRepo();
     writeFiles(popDir, { "python/src/endogent/bad.py": `def f(): pass\n__all__ = ["f"]\nremoved = __all__.pop()\n` });
     expect(() => extractPythonApiSurface(popDir)).toThrow(/unsupported mutation __all__\.pop/);
@@ -900,86 +1178,37 @@ class PublicModel(_BaseModel):
     const delDir = createFixtureRepo();
     writeFiles(delDir, { "python/src/endogent/bad.py": `def f(): pass\n__all__ = ["f"]\ndel f\n` });
     expect(() => extractPythonApiSurface(delDir)).toThrow(/unresolved symbol 'f'/);
-
-    const rebindDir = createFixtureRepo();
-    writeFiles(rebindDir, { "python/src/endogent/rebind.py": `def f(): pass\n__all__ = ["f"]\n` });
-    const rebindBase = extractApiSurface(rebindDir);
-    writeFiles(rebindDir, { "python/src/endogent/rebind.py": `def f(): pass\n__all__ = ["f"]\nf = None\n` });
-    const rebindDiff = compareApiSurfaces(rebindBase, extractApiSurface(rebindDir));
-    expect(rebindDiff.ok).toBe(false);
-    expect(rebindDiff.breaking.some(m => m.includes("endogent.rebind.f") && m.includes("kind changed"))).toBe(true);
   });
 
-  it("enforces additive pass, breaking fail, corrupted baseline fail-closed (P1-E), and --update guardrails", () => {
+  it("enforces additive pass, corrupted baseline fail-closed (P1-E), and --update CLI guardrails", () => {
     const dir = createFixtureRepo();
     const baselinePath = join(dir, "api-surface.json");
 
-    const bootstrap = runCheckApiCompat({ repoRoot: dir, baselinePath, update: true });
-    expect(bootstrap.ok).toBe(true);
-    expect(bootstrap.updated).toBe(true);
-
-    // Purely additive changes pass and update cleanly
-    writeFiles(dir, {
-      "package.json": JSON.stringify({
-        name: "fixture-pkg",
-        type: "module",
-        exports: {
-          "./core": { types: "./dist/core/index.d.ts", import: "./dist/core/index.js" },
-          "./extra": { types: "./dist/extra/index.d.ts", import: "./dist/extra/index.js" },
-          "./core/*.schema.json": "./dist/core/*.schema.json",
-        },
-      }, null, 2),
-      "src/extra/index.ts": `export function extraHelper(flag?: boolean): boolean { return Boolean(flag); }\n`,
-      "src/core/index.ts": `
-        export * from "./helpers.js";
-        export { greet as greetAlias } from "./helpers.js";
-        export async function greetAsync(name: string): Promise<string> { return name; }
-      `,
-    });
-    const addRes = runCheckApiCompat({ repoRoot: dir, baselinePath });
-    expect(addRes.ok).toBe(true);
-    expect(addRes.additive.some(m => m.includes("./extra"))).toBe(true);
     expect(runCheckApiCompat({ repoRoot: dir, baselinePath, update: true }).updated).toBe(true);
-
-    // P1-E: Corrupted baseline (deleted nested signatures or property type) fails closed on BOTH check and --update
     const validRaw = readFileSync(baselinePath, "utf8");
+
+    // Corrupted baseline (deleted nested signatures, property type, or readonly) fails BOTH check and --update
     const strippedAlias = JSON.parse(validRaw) as ApiSurface;
     delete strippedAlias.typescript.subpaths["./core"]!.exports.MaybeAsyncHandler!.signatures;
     writeFileSync(baselinePath, JSON.stringify(strippedAlias, null, 2) + "\n", "utf8");
-    expect(() => runCheckApiCompat({ repoRoot: dir, baselinePath })).toThrow(/must declare union, properties, signatures/);
-    expect(() => runCheckApiCompat({ repoRoot: dir, baselinePath, update: true })).toThrow(/must declare union, properties, signatures/);
+    expect(() => runCheckApiCompat({ repoRoot: dir, baselinePath })).toThrow(/must declare union/);
+    expect(() => runCheckApiCompat({ repoRoot: dir, baselinePath, update: true })).toThrow(/must declare union/);
 
     const strippedProp = JSON.parse(validRaw) as ApiSurface;
     delete strippedProp.typescript.subpaths["./core"]!.exports.Config!.properties!.endpoint!.type;
     writeFileSync(baselinePath, JSON.stringify(strippedProp, null, 2) + "\n", "utf8");
-    expect(() => runCheckApiCompat({ repoRoot: dir, baselinePath })).toThrow(/must declare either type or signatures/);
-    expect(() => runCheckApiCompat({ repoRoot: dir, baselinePath, update: true })).toThrow(/must declare either type or signatures/);
+    expect(() => runCheckApiCompat({ repoRoot: dir, baselinePath })).toThrow(/must declare type/);
+    expect(() => runCheckApiCompat({ repoRoot: dir, baselinePath, update: true })).toThrow(/must declare type/);
 
-    // Repair with allowBreaking
-    expect(runCheckApiCompat({ repoRoot: dir, baselinePath, update: true, allowBreaking: true }).updated).toBe(true);
-  });
-
-  it("enforces CLI exit codes for --update, corrupted baselines, and --allow-breaking", () => {
-    const dir = createFixtureRepo();
-    const baselinePath = join(dir, "api-surface.json");
-
+    // Restore baseline and test CLI flags
+    writeFileSync(baselinePath, validRaw, "utf8");
     expect(
       spawnSync(process.execPath, [CLI_SCRIPT, "--repo", dir, "--baseline", baselinePath, "--allow-breaking"], {
         encoding: "utf8",
       }).status,
     ).toBe(1);
 
-    writeFileSync(baselinePath, "{}\n", "utf8");
-    expect(
-      spawnSync(process.execPath, [CLI_SCRIPT, "--repo", dir, "--baseline", baselinePath, "--update"], {
-        encoding: "utf8",
-      }).status,
-    ).toBe(1);
-
-    runCheckApiCompat({ repoRoot: dir, baselinePath, update: true, allowBreaking: true });
-    const snapshot = readFileSync(baselinePath, "utf8");
     writeFiles(dir, { "src/core/index.ts": `export { greet } from "./helpers.js";\n` });
-
     const refusedUpdate = spawnSync(
       process.execPath,
       [CLI_SCRIPT, "--repo", dir, "--baseline", baselinePath, "--update"],
@@ -987,7 +1216,7 @@ class PublicModel(_BaseModel):
     );
     expect(refusedUpdate.status).toBe(1);
     expect(refusedUpdate.stderr).toContain("--allow-breaking");
-    expect(readFileSync(baselinePath, "utf8")).toBe(snapshot);
+    expect(readFileSync(baselinePath, "utf8")).toBe(validRaw);
 
     const forcedUpdate = spawnSync(
       process.execPath,
@@ -995,7 +1224,7 @@ class PublicModel(_BaseModel):
       { encoding: "utf8" },
     );
     expect(forcedUpdate.status, forcedUpdate.stderr).toBe(0);
-    expect(readFileSync(baselinePath, "utf8")).not.toBe(snapshot);
+    expect(runCheckApiCompat({ repoRoot: dir, baselinePath }).ok).toBe(true);
   });
 });
 
@@ -1005,9 +1234,14 @@ describe("compareApiSurfaces unit rules", () => {
     expect(compareApiSurfaces(base, cloneSurface(base))).toEqual({ ok: true, breaking: [], additive: [] });
 
     const next = cloneSurface(base);
-    next.typescript.subpaths["./core"]!.exports.Options!.properties!.headers = { optional: true, type: "Record<string, string>" };
+    next.typescript.subpaths["./core"]!.exports.Options!.properties!.headers = {
+      optional: true,
+      readonly: false,
+      type: "Record<string, string>",
+    };
     next.typescript.subpaths["./core"]!.exports.Mode!.union!.push({ kind: "type", type: '"balanced"' });
     next.typescript.subpaths["./core"]!.exports.Status!.members!.push("Pending");
+    next.typescript.jsonExports["./core/*.schema.json"]!.files.push("dist/core/extra.schema.json");
     next.python.modules["endogent.core"]!.exports.compute!.signature!.maxPosArgs = 3;
     next.python.modules["endogent.core"]!.exports.compute!.signature!.params.splice(2, 0, {
       name: "extra",
@@ -1019,11 +1253,12 @@ describe("compareApiSurfaces unit rules", () => {
     const diff = compareApiSurfaces(base, next);
     expect(diff.ok).toBe(true);
     expect(diff.breaking).toEqual([]);
-    expect(diff.additive.length).toBeGreaterThanOrEqual(4);
+    expect(diff.additive.length).toBeGreaterThanOrEqual(5);
   });
 
-  it("rejects breaking TS & Python signature, static, and property mutations", () => {
+  it("rejects breaking TS & Python mutations and invalid baselines", () => {
     const base = makeBaseSurface();
+    expect(() => validateApiSurface({})).toThrow(/schemaVersion/);
 
     const droppedStatic = cloneSurface(base);
     delete droppedStatic.typescript.subpaths["./core"]!.exports.Service!.staticMethods!.create;

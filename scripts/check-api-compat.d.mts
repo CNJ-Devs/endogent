@@ -20,6 +20,12 @@ export interface TsTypePredicateInfo {
   type: string | null;
 }
 
+export interface TsIndexSignatureInfo {
+  keyType: string;
+  valueType: string;
+  readonly: boolean;
+}
+
 export interface TsSignature {
   asyncMode: TsAsyncMode;
   minArgs: number;
@@ -40,25 +46,37 @@ export interface TsConstructorSignature {
 
 export interface TsPropertyInfo {
   optional: boolean;
+  readonly: boolean;
   type?: string;
   signatures?: TsSignature[];
+  constructors?: TsConstructorSignature[];
+  properties?: Record<string, TsPropertyInfo>;
+  indexSignatures?: TsIndexSignatureInfo[];
 }
 
 export interface TsMethodInfo {
   optional: boolean;
+  readonly: boolean;
   signatures: TsSignature[];
+  properties?: Record<string, TsPropertyInfo>;
 }
 
 export type TsUnionVariant =
   | { kind: "type"; type: string }
-  | { kind: "object"; properties: Record<string, TsPropertyInfo> }
-  | { kind: "callable"; signatures: TsSignature[]; properties?: Record<string, TsPropertyInfo> };
+  | { kind: "object"; properties: Record<string, TsPropertyInfo>; indexSignatures: TsIndexSignatureInfo[] }
+  | {
+      kind: "callable";
+      signatures: TsSignature[];
+      properties?: Record<string, TsPropertyInfo>;
+      indexSignatures?: TsIndexSignatureInfo[];
+    };
 
 export interface TsSymbolEntry {
   kind: "function" | "class" | "interface" | "type" | "enum" | "variable" | "namespace";
   hasValue: boolean;
   isAbstract?: boolean;
   typeParams?: TsTypeParamInfo[];
+  indexSignatures?: TsIndexSignatureInfo[];
   signatures?: TsSignature[];
   constructors?: TsConstructorSignature[];
   properties?: Record<string, TsPropertyInfo>;
@@ -78,8 +96,15 @@ export interface TsSubpathSurface {
   exports: Record<string, TsSymbolEntry>;
 }
 
+export interface TsJsonExportSurface {
+  target: string;
+  files: string[];
+}
+
 export interface TsApiSurface {
   subpaths: Record<string, TsSubpathSurface>;
+  jsonExports: Record<string, TsJsonExportSurface>;
+  referencedTypes: Record<string, TsSymbolEntry>;
 }
 
 export type PythonParamKind = "posonly" | "pos_or_kw" | "kwonly";
