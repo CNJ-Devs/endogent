@@ -13,9 +13,9 @@ const TYPE_PREDICATE_KINDS = new Set(["this", "identifier", "asserts_this", "ass
 const PY_KINDS = new Set(["function", "async_function", "class", "typed_dict", "variable"]);
 const PY_PARAM_KINDS = new Set(["posonly", "pos_or_kw", "kwonly"]);
 
-const NODE_IMPORT_CONDITIONS = new Set(["node", "import", "default"]);
-const NODE_REQUIRE_CONDITIONS = new Set(["node", "require", "default"]);
-const NODE_TYPES_CONDITIONS = new Set(["types", "node", "import", "default"]);
+const NODE_IMPORT_CONDITIONS = new Set(["node", "import", "node-addons", "module-sync", "default"]);
+const NODE_REQUIRE_CONDITIONS = new Set(["node", "require", "node-addons", "module-sync", "default"]);
+const NODE_TYPES_CONDITIONS = new Set(["types", "node", "import", "node-addons", "module-sync", "default"]);
 const TS_CHECK_FLAG_READONLY = 8; // ts.CheckFlags.Readonly
 
 const BUILTIN_OBJECT_NAMES = new Set([
@@ -417,7 +417,51 @@ def collect_target_names(target):
     elif isinstance(target, (ast.Tuple, ast.List)):
         for elt in target.elts:
             names.extend(collect_target_names(elt))
+    elif isinstance(target, ast.Starred):
+        names.extend(collect_target_names(target.value))
     return names
+
+
+def collect_expr_walrus(expr, conditional=False):
+    unconditional = []
+    cond_names = set()
+
+    def walk(node, is_cond):
+        if node is None or isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            return
+        if isinstance(node, ast.NamedExpr):
+            walk(node.value, is_cond)
+            if isinstance(node.target, ast.Name):
+                if is_cond:
+                    cond_names.add(node.target.id)
+                else:
+                    unconditional.append((node.target.id, node.value))
+            return
+        if isinstance(node, ast.BoolOp):
+            for idx, val in enumerate(node.values):
+                walk(val, is_cond or idx > 0)
+            return
+        if isinstance(node, ast.IfExp):
+            walk(node.test, is_cond)
+            walk(node.body, True)
+            walk(node.orelse, True)
+            return
+        if isinstance(node, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
+            for idx, gen in enumerate(node.generators):
+                walk(gen.iter, is_cond or idx > 0)
+                for if_clause in gen.ifs:
+                    walk(if_clause, True)
+            if isinstance(node, ast.DictComp):
+                walk(node.key, True)
+                walk(node.value, True)
+            else:
+                walk(node.elt, True)
+            return
+        for child in ast.iter_child_nodes(node):
+            walk(child, is_cond)
+
+    walk(expr, conditional)
+    return unconditional, cond_names
 
 
 def eval_string_seq(expr, path):
@@ -435,6 +479,8 @@ def eval_string_seq(expr, path):
 
 
 def eval_static_bool(expr, type_checking_names, typing_modules):
+    if isinstance(expr, ast.NamedExpr):
+        return eval_static_bool(expr.value, type_checking_names, typing_modules)
     if isinstance(expr, ast.Constant):
         if isinstance(expr.value, (bool, int, float, str, bytes, type(None))):
             return bool(expr.value)
@@ -609,6 +655,30 @@ def parse_module(path, mod_name):
     classvar_names = {"ClassVar"}
     local_td_classes = {}
 
+    def apply_walrus_from_expr(expr):
+        if expr is None:
+            return
+        uncond, cond_names = collect_expr_walrus(expr, conditional=False)
+        for name, val_expr in uncond:
+            if name == "__all__":
+                raise ValueError(f"{path}: unsupported walrus assignment to __all__")
+            type_checking_names.discard(name)
+            authored_names.add(name)
+            if isinstance(val_expr, ast.Call):
+                func_td = extract_functional_typed_dict(
+                    val_expr, td_names, td_modules, required_names, not_required_names, annotated_names
+                )
+                if func_td is not None:
+                    bindings[name] = ("def", func_td)
+                    local_td_classes[name] = func_td
+                    continue
+            parsed_alias = parse_partial_expr(val_expr, partial_names, functools_modules)
+            if parsed_alias is not None:
+                bindings[name] = ("alias", parsed_alias)
+            else:
+                bindings[name] = ("var", {"kind": "variable"})
+        dynamic_mutated.update(cond_names)
+
     def process_statements(stmts, top_level=True):
         nonlocal explicit_all
         for node in stmts:
@@ -667,19 +737,25 @@ def parse_module(path, mod_name):
                                 classvar_names.add(local)
                             elif alias.name == "TYPE_CHECKING":
                                 type_checking_names.add(local)
-            elif isinstance(node, ast.FunctionDef):
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for dec in node.decorator_list:
+                    apply_walrus_from_expr(dec)
+                for default in node.args.defaults:
+                    apply_walrus_from_expr(default)
+                for kw_default in node.args.kw_defaults:
+                    apply_walrus_from_expr(kw_default)
                 bindings[node.name] = ("def", {
-                    "kind": "function",
-                    "signature": extract_signature(node, strip_receiver=False),
-                })
-                authored_names.add(node.name)
-            elif isinstance(node, ast.AsyncFunctionDef):
-                bindings[node.name] = ("def", {
-                    "kind": "async_function",
+                    "kind": "async_function" if isinstance(node, ast.AsyncFunctionDef) else "function",
                     "signature": extract_signature(node, strip_receiver=False),
                 })
                 authored_names.add(node.name)
             elif isinstance(node, ast.ClassDef):
+                for dec in node.decorator_list:
+                    apply_walrus_from_expr(dec)
+                for base in node.bases:
+                    apply_walrus_from_expr(base)
+                for kw in node.keywords:
+                    apply_walrus_from_expr(kw.value)
                 if any(is_typed_dict_base(b, td_names, td_modules, local_td_classes) for b in node.bases):
                     td_entry = extract_typed_dict(
                         node, local_td_classes, required_names, not_required_names, annotated_names
@@ -694,15 +770,18 @@ def parse_module(path, mod_name):
                 authored_names.add(node.name)
             elif isinstance(node, ast.Delete):
                 for t in node.targets:
-                    if isinstance(t, ast.Name):
-                        if t.id == "__all__":
+                    apply_walrus_from_expr(t)
+                    for name in collect_target_names(t):
+                        if name == "__all__":
                             raise ValueError(f"{path}: deleting __all__ is unsupported")
-                        bindings.pop(t.id, None)
-                        authored_names.discard(t.id)
-                        local_td_classes.pop(t.id, None)
-                        type_checking_names.discard(t.id)
+                        bindings.pop(name, None)
+                        authored_names.discard(name)
+                        local_td_classes.pop(name, None)
+                        type_checking_names.discard(name)
             elif isinstance(node, ast.Assign):
+                apply_walrus_from_expr(node.value)
                 for t in node.targets:
+                    apply_walrus_from_expr(t)
                     if isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name) and t.value.id == "__all__":
                         raise ValueError(f"{path}: unsupported subscript mutation of __all__")
                 names = []
@@ -732,55 +811,68 @@ def parse_module(path, mod_name):
                             bindings[name] = ("alias", parsed_alias)
                             continue
                     bindings[name] = ("var", {"kind": "variable"})
-            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-                name = node.target.id
-                if name == "__all__":
-                    if not top_level or node.value is None:
-                        raise ValueError(f"{path}: unsupported __all__ annotation")
-                    explicit_all = eval_string_seq(node.value, path)
-                    handled_all_ids.add(id(node))
-                else:
-                    authored_names.add(name)
-                    if node.value is not None:
-                        parsed_alias = parse_partial_expr(node.value, partial_names, functools_modules)
-                        if parsed_alias is not None:
-                            bindings[name] = ("alias", parsed_alias)
-                        else:
+            elif isinstance(node, ast.AnnAssign):
+                apply_walrus_from_expr(node.value)
+                if isinstance(node.target, ast.Name):
+                    name = node.target.id
+                    if name == "__all__":
+                        if not top_level or node.value is None:
+                            raise ValueError(f"{path}: unsupported __all__ annotation")
+                        explicit_all = eval_string_seq(node.value, path)
+                        handled_all_ids.add(id(node))
+                    else:
+                        type_checking_names.discard(name)
+                        authored_names.add(name)
+                        if node.value is not None:
+                            parsed_alias = parse_partial_expr(node.value, partial_names, functools_modules)
+                            if parsed_alias is not None:
+                                bindings[name] = ("alias", parsed_alias)
+                            else:
+                                bindings[name] = ("var", {"kind": "variable"})
+                        elif name not in bindings:
                             bindings[name] = ("var", {"kind": "variable"})
-                    elif name not in bindings:
-                        bindings[name] = ("var", {"kind": "variable"})
-            elif isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name):
-                if node.target.id == "__all__":
+            elif isinstance(node, ast.AugAssign):
+                apply_walrus_from_expr(node.value)
+                if isinstance(node.target, ast.Name) and node.target.id == "__all__":
                     if not top_level or not isinstance(node.op, ast.Add) or explicit_all is None:
                         raise ValueError(f"{path}: unsupported __all__ augmented assignment")
                     explicit_all = explicit_all + eval_string_seq(node.value, path)
                     handled_all_ids.add(id(node))
-            elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
-                fn = node.value.func
-                if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id == "__all__":
-                    if not top_level or explicit_all is None:
-                        raise ValueError(f"{path}: unsupported __all__.{fn.attr}() mutation")
-                    call = node.value
-                    if fn.attr == "append" and len(call.args) == 1 and not call.keywords:
-                        arg = call.args[0]
-                        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
-                            explicit_all = explicit_all + [arg.value]
+            elif isinstance(node, ast.Expr):
+                apply_walrus_from_expr(node.value)
+                if isinstance(node.value, ast.Call):
+                    fn = node.value.func
+                    if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id == "__all__":
+                        if not top_level or explicit_all is None:
+                            raise ValueError(f"{path}: unsupported __all__.{fn.attr}() mutation")
+                        call = node.value
+                        if fn.attr == "append" and len(call.args) == 1 and not call.keywords:
+                            arg = call.args[0]
+                            if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                                explicit_all = explicit_all + [arg.value]
+                                handled_all_ids.add(id(node))
+                            else:
+                                raise ValueError(f"{path}: dynamic argument to __all__.append()")
+                        elif fn.attr == "extend" and len(call.args) == 1 and not call.keywords:
+                            explicit_all = explicit_all + eval_string_seq(call.args[0], path)
                             handled_all_ids.add(id(node))
+                        elif fn.attr == "remove" and len(call.args) == 1 and not call.keywords:
+                            arg = call.args[0]
+                            if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                                explicit_all = [x for x in explicit_all if x != arg.value]
+                                handled_all_ids.add(id(node))
+                            else:
+                                raise ValueError(f"{path}: dynamic argument to __all__.remove()")
                         else:
-                            raise ValueError(f"{path}: dynamic argument to __all__.append()")
-                    elif fn.attr == "extend" and len(call.args) == 1 and not call.keywords:
-                        explicit_all = explicit_all + eval_string_seq(call.args[0], path)
-                        handled_all_ids.add(id(node))
-                    elif fn.attr == "remove" and len(call.args) == 1 and not call.keywords:
-                        arg = call.args[0]
-                        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
-                            explicit_all = [x for x in explicit_all if x != arg.value]
-                            handled_all_ids.add(id(node))
-                        else:
-                            raise ValueError(f"{path}: dynamic argument to __all__.remove()")
-                    else:
-                        raise ValueError(f"{path}: unsupported mutation __all__.{fn.attr}()")
+                            raise ValueError(f"{path}: unsupported mutation __all__.{fn.attr}()")
+            elif isinstance(node, ast.Assert):
+                apply_walrus_from_expr(node.test)
+                apply_walrus_from_expr(node.msg)
+            elif isinstance(node, ast.Raise):
+                apply_walrus_from_expr(node.exc)
+                apply_walrus_from_expr(node.cause)
             elif isinstance(node, ast.If):
+                apply_walrus_from_expr(node.test)
                 cond = eval_static_bool(node.test, type_checking_names, td_modules)
                 if cond is True:
                     process_statements(node.body, top_level=False)
@@ -790,6 +882,7 @@ def parse_module(path, mod_name):
                     dynamic_mutated.update(collect_mutated_module_names(node.body))
                     dynamic_mutated.update(collect_mutated_module_names(node.orelse))
             elif isinstance(node, ast.While):
+                apply_walrus_from_expr(node.test)
                 cond = eval_static_bool(node.test, type_checking_names, td_modules)
                 if cond is False:
                     process_statements(node.orelse, top_level=False)
@@ -1144,6 +1237,11 @@ function formatParamType(type, optional, checker) {
   return formatType(effective, checker);
 }
 
+function isArrayIndexKey(key) {
+  if (!/^(?:0|[1-9][0-9]*)$/.test(key)) return false;
+  return Number(key) <= 0xfffffffe;
+}
+
 function validateExportTargetSyntax(subpath, target) {
   if (typeof target !== "string" || !target.startsWith("./")) {
     throw new Error(`Invalid package.json export target for "${subpath}": ${JSON.stringify(target)} must start with "./"`);
@@ -1168,7 +1266,14 @@ function validateAllExportTargets(subpath, value) {
     return;
   }
   if (isPlainObject(value)) {
-    for (const v of Object.values(value)) validateAllExportTargets(subpath, v);
+    for (const [k, v] of Object.entries(value)) {
+      if (isArrayIndexKey(k)) {
+        throw new Error(
+          `Invalid package.json export condition key "${k}" for "${subpath}": "exports" cannot contain numeric property keys`,
+        );
+      }
+      validateAllExportTargets(subpath, v);
+    }
     return;
   }
   throw new Error(`Invalid package.json export target type for "${subpath}"`);
@@ -1178,11 +1283,15 @@ function resolveExportConditionTree(value, activeConditions) {
   if (value === null) return null;
   if (typeof value === "string") return value;
   if (Array.isArray(value)) {
+    // Node 22 PACKAGE_TARGET_RESOLVE: an empty target array explicitly blocks resolution (returns null).
+    if (value.length === 0) return null;
+    let lastResult = undefined;
     for (const item of value) {
       const resolved = resolveExportConditionTree(item, activeConditions);
-      if (resolved !== undefined) return resolved;
+      if (typeof resolved === "string") return resolved;
+      if (resolved === null) lastResult = null;
     }
-    return undefined;
+    return lastResult;
   }
   if (isPlainObject(value)) {
     for (const [condKey, condVal] of Object.entries(value)) {
@@ -1195,6 +1304,52 @@ function resolveExportConditionTree(value, activeConditions) {
   return undefined;
 }
 
+function patternKeyCompare(keyA, keyB) {
+  const baseLengthA = keyA.indexOf("*") + 1;
+  const baseLengthB = keyB.indexOf("*") + 1;
+  if (baseLengthA > baseLengthB) return -1;
+  if (baseLengthB > baseLengthA) return 1;
+  if (keyA.length > keyB.length) return -1;
+  if (keyB.length > keyA.length) return 1;
+  return 0;
+}
+
+function matchWildcardStem(pattern, candidate) {
+  const idx = pattern.indexOf("*");
+  if (idx === -1) return pattern === candidate ? "" : null;
+  const prefix = pattern.slice(0, idx);
+  const suffix = pattern.slice(idx + 1);
+  if (
+    candidate.startsWith(prefix) &&
+    candidate.endsWith(suffix) &&
+    candidate.length >= prefix.length + suffix.length
+  ) {
+    return candidate.slice(prefix.length, candidate.length - suffix.length);
+  }
+  return null;
+}
+
+function resolveConcreteExportSubpath(exportsMap, concreteSubpath, activeConditions) {
+  // Exact key takes absolute precedence over wildcard patterns (including explicit null exclusions).
+  if (Object.hasOwn(exportsMap, concreteSubpath)) {
+    const resolved = resolveExportConditionTree(exportsMap[concreteSubpath], activeConditions);
+    return typeof resolved === "string" ? resolved : null;
+  }
+
+  const patternKeys = Object.keys(exportsMap)
+    .filter(key => key.includes("*"))
+    .sort(patternKeyCompare);
+
+  for (const patternKey of patternKeys) {
+    const stem = matchWildcardStem(patternKey, concreteSubpath);
+    if (stem === null) continue;
+    const resolved = resolveExportConditionTree(exportsMap[patternKey], activeConditions);
+    if (typeof resolved !== "string") return null;
+    return resolved.replace("*", stem);
+  }
+  return null;
+}
+
 function normalizeExportsMap(exportsField) {
   if (typeof exportsField === "string") return { ".": exportsField };
   if (!isPlainObject(exportsField)) {
@@ -1202,7 +1357,12 @@ function normalizeExportsMap(exportsField) {
   }
   const keys = Object.keys(exportsField);
   if (keys.length === 0) return {};
-  if (keys.every(key => !key.startsWith("."))) {
+  const hasDot = keys.some(key => key.startsWith("."));
+  const hasNonDot = keys.some(key => !key.startsWith("."));
+  if (hasDot && hasNonDot) {
+    throw new Error("Invalid package.json exports: cannot mix subpath keys and condition keys");
+  }
+  if (!hasDot) {
     return { ".": exportsField };
   }
   return exportsField;
@@ -1236,14 +1396,6 @@ function buildEmittedPathMaps(repoRoot, parsedConfig) {
   }
 
   return { dtsMap, jsMap, jsonMap };
-}
-
-function wildcardMatches(pattern, candidate) {
-  const idx = pattern.indexOf("*");
-  if (idx === -1) return pattern === candidate;
-  const prefix = pattern.slice(0, idx);
-  const suffix = pattern.slice(idx + 1);
-  return candidate.startsWith(prefix) && candidate.endsWith(suffix) && candidate.length >= prefix.length + suffix.length;
 }
 
 function isSinglePromiseLike(type, checker, seen = new Set()) {
@@ -2288,15 +2440,27 @@ export function extractTsApiSurface(repoRoot = process.cwd()) {
       throw new Error(`Export subpath "${subpath}" has no reachable Node runtime or TypeScript declaration target`);
     }
 
-    // Handle pure JSON / wildcard JSON subpaths (P1-8)
+    // Handle pure JSON / wildcard JSON subpaths (P1-8 & Round 4 P1-B)
     if (effectiveRuntimeTarget && effectiveRuntimeTarget.endsWith(".json") && !effectiveTypesTarget) {
       const normalized = effectiveRuntimeTarget.replace(/^\.\//, "");
+      const activeRuntimeConditions = typeof nodeImportTarget === "string"
+        ? NODE_IMPORT_CONDITIONS
+        : NODE_REQUIRE_CONDITIONS;
       let matchedFiles;
       if (normalized.includes("*")) {
-        matchedFiles = [...jsonMap.keys()].filter(candidate => wildcardMatches(normalized, candidate)).sort(compareCodeUnit);
+        matchedFiles = [...jsonMap.keys()]
+          .filter(candidate => {
+            const stem = matchWildcardStem(normalized, candidate);
+            if (stem === null) return false;
+            if (!subpath.includes("*")) return true;
+            const concreteSubpath = subpath.replace("*", stem);
+            const resolvedTarget = resolveConcreteExportSubpath(exportsMap, concreteSubpath, activeRuntimeConditions);
+            return resolvedTarget === `./${candidate}`;
+          })
+          .sort(compareCodeUnit);
         if (matchedFiles.length === 0) {
           throw new Error(
-            `Wildcard JSON export subpath "${subpath}" -> "${effectiveRuntimeTarget}" matches no emitted JSON files in ${tsconfigPath}`,
+            `Wildcard JSON export subpath "${subpath}" -> "${effectiveRuntimeTarget}" matches no reachable emitted JSON files in ${tsconfigPath}`,
           );
         }
       } else {
@@ -3225,7 +3389,7 @@ function compareTsTypeParams(ref, baseTypeParams, curTypeParams, breaking, addit
   }
 }
 
-function compareTsIndexSignatures(ref, baseIndices, curIndices, breaking, additive) {
+function compareTsIndexSignatures(ref, baseIndices, curIndices, breaking, additive, { rejectNewRequired = true } = {}) {
   const baseMap = new Map((baseIndices ?? []).map(i => [i.keyType, i]));
   const curMap = new Map((curIndices ?? []).map(i => [i.keyType, i]));
 
@@ -3240,8 +3404,11 @@ function compareTsIndexSignatures(ref, baseIndices, curIndices, breaking, additi
     } else if (baseIdx.readonly && !curIdx.readonly) {
       additive.push(`TS index signature relaxed readonly -> mutable: ${ref}[${keyType}]`);
     }
-    if (!isParamTypeCompatible(baseIdx.valueType, curIdx.valueType)) {
-      breaking.push(`TS index signature value type narrowed on ${ref}[${keyType}]: ${baseIdx.valueType} -> ${curIdx.valueType}`);
+    const readOk = isReturnTypeCompatible(baseIdx.valueType, curIdx.valueType);
+    const writeRequired = !baseIdx.readonly || rejectNewRequired;
+    const writeOk = !writeRequired || isParamTypeCompatible(baseIdx.valueType, curIdx.valueType);
+    if (!readOk || !writeOk) {
+      breaking.push(`TS index signature value type changed incompatibly on ${ref}[${keyType}]: ${baseIdx.valueType} -> ${curIdx.valueType}`);
     }
   }
 
@@ -3295,7 +3462,9 @@ function compareTsProperties(ref, baseProps, curProps, breaking, additive, { rej
         });
       }
       if (baseProp.indexSignatures || curProp.indexSignatures) {
-        compareTsIndexSignatures(`${ref}.${propName}`, baseProp.indexSignatures ?? [], curProp.indexSignatures ?? [], breaking, additive);
+        compareTsIndexSignatures(`${ref}.${propName}`, baseProp.indexSignatures ?? [], curProp.indexSignatures ?? [], breaking, additive, {
+          rejectNewRequired,
+        });
       }
     } else if (baseProp.constructors || curProp.constructors) {
       if (baseProp.constructors && !curProp.constructors) {
@@ -3312,8 +3481,18 @@ function compareTsProperties(ref, baseProps, curProps, breaking, additive, { rej
           rejectNewRequired,
         });
       }
-    } else if (baseProp.type && curProp.type && !isParamTypeCompatible(baseProp.type, curProp.type)) {
-      breaking.push(`TS property type narrowed/changed on ${ref}.${propName}: ${baseProp.type} -> ${curProp.type}`);
+    } else if (baseProp.type && curProp.type) {
+      // Round 4 P1-D: Readable properties require covariant read compatibility (cur <: base);
+      // mutable (!readonly) or structural interface/type properties also require write compatibility (base <: cur).
+      const readOk = isReturnTypeCompatible(baseProp.type, curProp.type);
+      const writeRequired = !baseProp.readonly || rejectNewRequired;
+      const writeOk = !writeRequired || isParamTypeCompatible(baseProp.type, curProp.type);
+      if (!readOk || !writeOk) {
+        const reason = !readOk && !writeOk
+          ? "changed incompatibly"
+          : (!readOk ? "widened incompatibly for readers" : "narrowed incompatibly for writers");
+        breaking.push(`TS property type ${reason} on ${ref}.${propName}: ${baseProp.type} -> ${curProp.type}`);
+      }
     }
   }
 
@@ -3498,7 +3677,9 @@ function compareTsSymbol(ref, baseSym, curSym, breaking, additive) {
       compareTsSignatures(`${ref}.constructor`, baseSym.constructors, curSym.constructors, breaking, additive, {
         checkAsync: false,
       });
-      compareTsIndexSignatures(ref, baseSym.indexSignatures, curSym.indexSignatures, breaking, additive);
+      compareTsIndexSignatures(ref, baseSym.indexSignatures, curSym.indexSignatures, breaking, additive, {
+        rejectNewRequired: false,
+      });
       compareTsProperties(ref, baseSym.properties, curSym.properties, breaking, additive, { rejectNewRequired: false });
       compareTsMethods(ref, baseSym.methods, curSym.methods, breaking, additive);
       compareTsProperties(`${ref}[static]`, baseSym.staticProperties, curSym.staticProperties, breaking, additive, {
@@ -3508,7 +3689,9 @@ function compareTsSymbol(ref, baseSym, curSym, breaking, additive) {
       break;
     case "interface":
       compareTsTypeParams(ref, baseSym.typeParams, curSym.typeParams, breaking, additive);
-      compareTsIndexSignatures(ref, baseSym.indexSignatures, curSym.indexSignatures, breaking, additive);
+      compareTsIndexSignatures(ref, baseSym.indexSignatures, curSym.indexSignatures, breaking, additive, {
+        rejectNewRequired: false,
+      });
       compareTsProperties(ref, baseSym.properties, curSym.properties, breaking, additive, { rejectNewRequired: true });
       if (baseSym.signatures || curSym.signatures) {
         if (baseSym.signatures && !curSym.signatures) {
@@ -3596,7 +3779,9 @@ function compareTsSymbol(ref, baseSym, curSym, breaking, additive) {
           rejectNewRequired: false,
         });
         compareTsMethods(ref, baseSym.methods ?? {}, curSym.methods ?? {}, breaking, additive);
-        compareTsIndexSignatures(ref, baseSym.indexSignatures ?? [], curSym.indexSignatures ?? [], breaking, additive);
+        compareTsIndexSignatures(ref, baseSym.indexSignatures ?? [], curSym.indexSignatures ?? [], breaking, additive, {
+          rejectNewRequired: false,
+        });
       } else if (!isReturnTypeCompatible(baseSym.type, curSym.type)) {
         breaking.push(`TS variable type changed incompatibly on ${ref}: ${baseSym.type} -> ${curSym.type}`);
       }

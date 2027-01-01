@@ -627,6 +627,15 @@ describe("committed repository api-surface.json baseline", () => {
     const noTestingJson = cloneSurface(baseline);
     delete noTestingJson.typescript.jsonExports["./testing/*.json"];
     expect(compareApiSurfaces(baseline, noTestingJson).ok).toBe(false);
+
+    // Round 4 P1-D: Widening Implementation.name from string -> string | undefined FAILS
+    const widenedImplName = cloneSurface(baseline);
+    widenedImplName.typescript.subpaths["./contracts"]!.exports.Implementation!.properties!.name!.type =
+      "string | undefined";
+    expect(compareApiSurfaces(baseline, widenedImplName)).toMatchObject({
+      ok: false,
+      breaking: [expect.stringContaining("widened incompatibly for readers") && expect.stringContaining("Implementation.name")],
+    });
   });
 });
 
@@ -830,6 +839,158 @@ describe("Round 3 P1-1..P1-9 and P2-1 real fixture regression tests", () => {
     const jsonDiff = compareApiSurfaces(jsonBase, extractApiSurface(removedJsonDir));
     expect(jsonDiff.ok).toBe(false);
     expect(jsonDiff.breaking.some(m => m.includes("./core/*.schema.json"))).toBe(true);
+  });
+
+  it("Round 4 P1-A, P1-B, P1-C, P1-D: blocks empty-array/numeric/active conditions, exact null JSON exclusions, Python tuple del/walrus, and readable property widening", () => {
+    // P1-A: Leading "node": [], "node-addons": null, "module-sync": null block Node ESM fallback; numeric condition key "0" throws
+    const condBaseDir = createFixtureRepo();
+    const condBase = extractApiSurface(condBaseDir);
+
+    for (const [label, extraCond] of [
+      ["node: []", { node: [] }],
+      ["node-addons: null", { "node-addons": null }],
+      ["module-sync: null", { "module-sync": null }],
+    ] as const) {
+      const dir = createFixtureRepo();
+      writeFiles(dir, {
+        "package.json": JSON.stringify({
+          name: "cond-block",
+          type: "module",
+          exports: {
+            "./core": {
+              types: "./dist/core/index.d.ts",
+              ...extraCond,
+              import: "./dist/core/index.js",
+            },
+            "./core/*.schema.json": "./dist/core/*.schema.json",
+          },
+        }),
+      });
+      const diff = compareApiSurfaces(condBase, extractApiSurface(dir));
+      expect(diff.ok, `expected ${label} to block Node ESM runtime`).toBe(false);
+      expect(diff.breaking.some(m => m.includes("runtime export condition removed"))).toBe(true);
+    }
+
+    const numericKeyDir = createFixtureRepo();
+    writeFiles(numericKeyDir, {
+      "package.json": JSON.stringify({
+        name: "numeric-key",
+        type: "module",
+        exports: {
+          "./core": {
+            "0": null,
+            types: "./dist/core/index.d.ts",
+            import: "./dist/core/index.js",
+          },
+        },
+      }),
+    });
+    expect(() => extractTsApiSurface(numericKeyDir)).toThrow(/cannot contain numeric property keys/);
+
+    // P1-B: Exact null exclusion & more-specific wildcard exclusion beat wildcard JSON export
+    const jsonExclDir = createFixtureRepo();
+    writeFiles(jsonExclDir, {
+      "src/core/host.schema.json": JSON.stringify({ type: "object", title: "host" }) + "\n",
+    });
+    const jsonExclBase = extractApiSurface(jsonExclDir);
+    expect(jsonExclBase.typescript.jsonExports["./core/*.schema.json"]?.files).toEqual([
+      "dist/core/host.schema.json",
+      "dist/core/sample.schema.json",
+    ]);
+
+    writeFiles(jsonExclDir, {
+      "package.json": JSON.stringify({
+        name: "json-excl",
+        type: "module",
+        exports: {
+          "./core": { types: "./dist/core/index.d.ts", import: "./dist/core/index.js" },
+          "./core/*.schema.json": "./dist/core/*.schema.json",
+          "./core/host.schema.json": null,
+        },
+      }),
+    });
+    const exactNullDiff = compareApiSurfaces(jsonExclBase, extractApiSurface(jsonExclDir));
+    expect(exactNullDiff.ok).toBe(false);
+    expect(exactNullDiff.breaking.some(m => m.includes("dist/core/host.schema.json"))).toBe(true);
+
+    writeFiles(jsonExclDir, {
+      "package.json": JSON.stringify({
+        name: "json-pattern-excl",
+        type: "module",
+        exports: {
+          "./core": { types: "./dist/core/index.d.ts", import: "./dist/core/index.js" },
+          "./core/*.schema.json": "./dist/core/*.schema.json",
+          "./core/h*.schema.json": null,
+        },
+      }),
+    });
+    const patternNullDiff = compareApiSurfaces(jsonExclBase, extractApiSurface(jsonExclDir));
+    expect(patternNullDiff.ok).toBe(false);
+    expect(patternNullDiff.breaking.some(m => m.includes("dist/core/host.schema.json"))).toBe(true);
+
+    // P1-C: Python tuple del `(embed_bridge,)` and walrus `if (embed_bridge := None): pass`
+    const pyDir = createFixtureRepo();
+    rmSync(join(pyDir, "python/src/endogent/explicit.py"), { force: true });
+    writeFiles(pyDir, {
+      "python/src/endogent/core.py": `
+def embed_bridge(script: str) -> str:
+    return script
+`,
+    });
+    const pyBase = extractApiSurface(pyDir);
+
+    writeFiles(pyDir, {
+      "python/src/endogent/core.py": `
+def embed_bridge(script: str) -> str:
+    return script
+
+if True:
+    del (embed_bridge,)
+`,
+    });
+    const tupleDelDiff = compareApiSurfaces(pyBase, extractApiSurface(pyDir));
+    expect(tupleDelDiff.ok).toBe(false);
+    expect(tupleDelDiff.breaking.some(m => m.includes("embed_bridge") && m.includes("removed"))).toBe(true);
+
+    writeFiles(pyDir, {
+      "python/src/endogent/core.py": `
+def embed_bridge(script: str) -> str:
+    return script
+
+if (embed_bridge := None):
+    pass
+`,
+    });
+    const walrusDiff = compareApiSurfaces(pyBase, extractApiSurface(pyDir));
+    expect(walrusDiff.ok).toBe(false);
+    expect(walrusDiff.breaking.some(m => m.includes("embed_bridge") && m.includes("kind changed"))).toBe(true);
+
+    writeFiles(pyDir, {
+      "python/src/endogent/core.py": `
+import os
+
+def embed_bridge(script: str) -> str:
+    return script
+
+if os.environ.get("X") and (embed_bridge := None):
+    pass
+`,
+    });
+    expect(() => extractPythonApiSurface(pyDir)).toThrow(/unresolved dynamic control flow/);
+
+    // P1-D: Real TS fixture widening readable mutable & readonly properties (`string -> string | undefined`) MUST FAIL
+    const propDir = createFixtureRepo();
+    const propBase = extractApiSurface(propDir);
+    const helpersSrc = readFileSync(join(propDir, "src/core/helpers.ts"), "utf8");
+    writeFiles(propDir, {
+      "src/core/helpers.ts": helpersSrc
+        .replace("endpoint: string;", "endpoint: string | undefined;")
+        .replace("readonly build: string;", "readonly build: string | undefined;"),
+    });
+    const propDiff = compareApiSurfaces(propBase, extractApiSurface(propDir));
+    expect(propDiff.ok).toBe(false);
+    expect(propDiff.breaking.some(m => m.includes("Config.endpoint") && m.includes("widened incompatibly for readers"))).toBe(true);
+    expect(propDiff.breaking.some(m => m.includes("Config.build") && m.includes("widened incompatibly for readers"))).toBe(true);
   });
 
   it("P1-9: catches conditional Python deletion/rebinding (if True and dynamic control flow) while allowing private guards and TYPE_CHECKING", () => {
