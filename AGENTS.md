@@ -6,6 +6,8 @@ Keep the portable `contracts` and browser `client` layers free of external packa
 
 Treat host identity, capabilities and visibility as presentation and routing signals only. Enforce authorization on the server. Require affirmative consent for protected actions and keep protocol stdout free of diagnostics. Keep rendering and asset loading out of the server import graph. Detect hosts and entrypoints solely from explicit declarations, client identities, and active session signals — never treat static credential variables (such as API keys) as host-presence indicators.
 
+Preserve backward compatibility across all published ESM subpath exports (`package.json` `exports`), contract schemas, and Python `endogent` public symbols: within a minor/patch release line, extend capabilities additively (such as sibling APIs or optional fields/parameters) rather than deleting, renaming, narrowing, or flipping sync/async return types for a single downstream caller. Breaking public API changes require an explicit breaking-change Issue and human approval.
+
 ## Documentation & Governance Rules (`ofidd`)
 
 This repository follows [OFIDD](https://github.com/CNJ-Devs/ofidd). When writing changes, updating docs, comments, or code anchors, managing Issues, preparing PR evidence, or checking for drift, load and follow the `ofidd` skill as the sole authoritative rule source. If it is not installed locally, install it (e.g., `npx skills add CNJ-Devs/ofidd`) or read the canonical specification under `skills/ofidd/` at the link above.
